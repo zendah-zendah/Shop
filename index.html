@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>منظومة المبيعات</title>
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#eff3f1;--card:#fff;--ink:#15251f;--line:#c8d6cf;--main:#146c4c;--on:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a16;--card:#1a2822;--ink:#e5efea;--line:#30453b;--main:#5fd0a2;--on:#06251a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a16;--card:#1a2822;--ink:#e5efea;--line:#30453b;--main:#5fd0a2;--on:#06251a;color-scheme:dark}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:12px}
+nav{display:flex;gap:6px}
+nav button{flex:1}
+button,input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+input{width:100%;min-width:0;margin-top:8px}
+button{cursor:pointer}
+.main,nav button[aria-pressed=true]{background:var(--main);color:var(--on);border-color:var(--main)}
+.wide{width:100%;margin-top:8px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);padding:10px;border-radius:8px;margin-top:8px}
+#msg{min-height:1.6em;margin:8px 0}
+h2{font-size:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title">منظومة المبيعات</h1>
+<nav><button data-t="sell">البيع</button><button data-t="stock">المنتجات</button><button data-t="report">التقارير</button><button data-t="settings">الإعدادات</button></nav>
+<div id="drv"></div>
+<div id="msg" aria-live="polite"></div>
+
+<section id="sell">
+<input id="q" placeholder="ابحث عن منتج">
+<div id="pick"></div>
+<h2 id="inv">الفاتورة</h2>
+<div id="cart"></div>
+<label>تاريخ سابق (اتركه فارغاً لليوم)<input id="day" type="date"></label>
+<button id="pay" class="main wide">إتمام البيع</button>
+</section>
+
+<section id="settings" hidden><label>اسم المحل<input id="shop"></label><button id="saveShop" class="main wide">حفظ</button><button id="drive" class="wide">إرسال نسخة إلى Google Drive</button><label>معرّف Google (Client ID)<input id="cid" dir="ltr"></label><button id="link" class="main wide">ربط حساب Google والحفظ التلقائي</button></section>
+
+<section id="stock" hidden>
+<input id="name" placeholder="اسم المنتج">
+<input id="cost" type="number" inputmode="decimal" placeholder="سعر الشراء">
+<input id="price" type="number" inputmode="decimal" placeholder="سعر البيع">
+<input id="qty" type="number" inputmode="numeric" placeholder="الكمية">
+<button id="save" class="main wide">حفظ المنتج</button>
+<div id="products"></div>
+</section>
+
+<section id="report" hidden><button id="today">اليوم</button> <button id="month">هذا الشهر</button> <button id="all">الكل</button><br><label>من تاريخ<input id="from" type="date"></label><label>إلى تاريخ<input id="to" type="date"></label><button id="go" class="main wide">بحث</button><div id="stats"></div>
+<h2>النسخة الاحتياطية</h2>
+<button id="backup" class="wide">حفظ نسخة في الهاتف</button>
+<label>استرجاع نسخة (تستبدل البيانات الحالية)<input id="restore" type="file" accept=".json,.txt"></label></section>
+</main>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+const $=id=>document.getElementById(id);
+let db={p:[],s:[]},cart={},editing=null;
+try{db=JSON.parse(localStorage.getItem('sales'))||db}catch(e){}
+const say=t=>$('msg').textContent=t;
+const keep=()=>{try{localStorage.setItem('sales',JSON.stringify(db));return true}catch(e){say('تعذّر الحفظ، احفظ نسخة احتياطية');return false}};
+let token='',expires=0,timer,queue=Promise.resolve();
+const store=()=>{keep();clearTimeout(timer);timer=setTimeout(upload,1000)};
+const money=n=>(Math.round(n*100)/100).toLocaleString('en');
+const iso=t=>{const d=new Date(t);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const onDay=(t,day)=>{if(!day)return t;const d=new Date(t),[y,m,n]=day.split('-');d.setFullYear(y,m-1,n);return d.getTime()};
+const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b};
+function row(text,...buttons){
+  const d=document.createElement('div'),s=document.createElement('span'),g=document.createElement('span');
+  d.className='item';s.textContent=text;g.append(...buttons);d.append(s,g);return d;
+}
+function draw(){
+  const q=$('q').value.toLowerCase();
+  $('pick').replaceChildren(...db.p.filter(p=>p.name.toLowerCase().includes(q)).map(p=>
+    row(`${p.name} — ${money(p.price)} (المتوفر ${p.qty})`,btn('أضف',()=>{
+      if((cart[p.id]||0)>=p.qty)return say('الكمية غير كافية');
+      cart[p.id]=(cart[p.id]||0)+1;say('');draw();
+    }))));
+  if(!db.p.length)$('pick').textContent='أضف منتجاتك أولاً من تبويب «المنتجات».';
+  $('inv').textContent='الفاتورة — التاريخ: '+($('day').value||iso(Date.now()));
+  let total=0;
+  $('cart').replaceChildren(...Object.entries(cart).map(([id,n])=>{
+    const p=db.p.find(x=>x.id==id);total+=p.price*n;
+    const k=document.createElement('input');
+    k.type='number';k.min=1;k.max=p.qty;k.value=n;k.style.width='80px';k.setAttribute('aria-label','الكمية');
+    k.onchange=()=>{const v=Math.floor(+k.value);cart[id]=Math.max(1,Math.min(v||1,p.qty));say(v>p.qty?'المتوفر فقط '+p.qty:'');draw()};
+    return row(`${p.name}: ${money(p.price*n)}`,k,btn('حذف',()=>{delete cart[id];draw()}));
+  }));
+  $('pay').textContent='إتمام البيع: '+money(total);
+  $('products').replaceChildren(...db.p.map(p=>{
+    let armed=false;
+    const del=btn('حذف',()=>{
+      if(!armed){armed=true;del.textContent='تأكيد الحذف';return}
+      db.p=db.p.filter(x=>x!==p);delete cart[p.id];if(editing===p)editing=null;store();draw();
+    });
+    return row(`${p.name} — ${money(p.price)} (${p.qty})`,btn('تعديل',()=>{
+      editing=p;for(const k of ['name','cost','price','qty'])$(k).value=p[k];scrollTo(0,0);
+    }),del);
+  }));
+  const today=new Date().toDateString();
+  const sum=(list,k)=>list.reduce((a,x)=>a+x[k],0);
+  const now=db.s.filter(x=>new Date(x.d).toDateString()===today);
+  const a=$('from').value,z=$('to').value;
+  const found=db.s.filter(x=>(!a||iso(x.d)>=a)&&(!z||iso(x.d)<=z)).sort((x,y)=>y.d-x.d);
+  $('stats').replaceChildren(
+    row(!a&&!z?'التاريخ: كل المبيعات':a===z?'تاريخ المبيعات: '+a:`المبيعات من ${a||'البداية'} إلى ${z||'اليوم'}`),
+    row('إجمالي المبيعات: '+money(sum(found,'total'))),
+    row('رأس مال المبيعات: '+money(sum(found,'total')-sum(found,'profit'))),
+    row('صافي الربح: '+money(sum(found,'profit'))),
+    ...found.map(x=>{
+      let armed=false;
+      const del=btn('حذف',()=>{
+        if(!armed){armed=true;del.textContent='تأكيد الحذف';return}
+        for(const [id,n] of x.lines||[]){const p=db.p.find(y=>y.id==id);if(p)p.qty+=+n}
+        db.s=db.s.filter(y=>y!==x);store();say('حُذفت الفاتورة');draw();
+      });
+      const box=document.createElement('details'),head=document.createElement('summary');
+      box.className='item';box.style.display='block';
+      head.textContent=`${iso(x.d)} ${new Date(x.d).toTimeString().slice(0,5)} — ${money(x.total)}`;
+      const date=document.createElement('input');
+      date.type='date';date.value=iso(x.d);date.setAttribute('aria-label','تعديل تاريخ الفاتورة');
+      date.onchange=()=>{if(!date.value)return;x.d=onDay(x.d,date.value);store();say('نُقلت الفاتورة إلى '+date.value);draw()};
+      box.append(head,...(x.detail||[x.items]).map(t=>row(t)),date,row('الربح: '+money(x.profit),del));
+      return box;
+    }));
+}
+$('save').onclick=()=>{
+  const name=$('name').value.trim(),cost=+$('cost').value,price=+$('price').value,qty=+$('qty').value;
+  if(!name||!(price>0)||cost<0||qty<0)return say('اكتب الاسم وسعر بيع صحيحاً');
+  if(editing)Object.assign(editing,{name,cost,price,qty});else db.p.push({id:Date.now(),name,cost,price,qty});
+  editing=null;for(const k of ['name','cost','price','qty'])$(k).value='';
+  say('تم الحفظ');store();draw();
+};
+$('pay').onclick=()=>{
+  const lines=Object.entries(cart);
+  if(!lines.length)return say('الفاتورة فارغة');
+  let total=0,profit=0;const items=[];
+  for(const [id,n] of lines){
+    const p=db.p.find(x=>x.id==id);p.qty-=n;total+=p.price*n;profit+=(p.price-p.cost)*n;items.push(p.name+' × '+n);
+  }
+  const detail=lines.map(([id,n])=>{const p=db.p.find(x=>x.id==id);return `${p.name}: ${n} × ${money(p.price)} = ${money(p.price*n)}`});
+  db.s.push({d:onDay(Date.now(),$('day').value),total,profit,items:items.join('، '),lines,detail});
+  $('day').value='';
+  cart={};say('تم البيع: '+money(total));store();draw();
+};
+function tab(t){
+  for(const b of document.querySelectorAll('nav button')){
+    b.setAttribute('aria-pressed',b.dataset.t===t);$(b.dataset.t).hidden=b.dataset.t!==t;
+  }
+  say('');draw();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+$('q').oninput=draw;
+for(const [id,f] of [['today',()=>[iso(Date.now()),iso(Date.now())]],['month',()=>[iso(Date.now()).slice(0,8)+'01',iso(Date.now())]],['all',()=>['','']]])
+  $(id).onclick=()=>{[$('from').value,$('to').value]=f();draw()};
+$('day').onchange=draw;
+$('go').onclick=draw;
+$('today').click();
+$('backup').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));
+  a.download='sales-backup-'+iso(Date.now())+'.json';a.click();say('تم تنزيل النسخة');
+};
+$('restore').onchange=async e=>{
+  try{
+    const x=JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(x.p)||!Array.isArray(x.s))throw 0;
+    db=x;cart={};editing=null;store();showName();draw();say('تم استرجاع البيانات');
+  }catch(err){say('الملف ليس نسخة صحيحة')}
+  e.target.value='';
+};
+const showName=()=>{$('title').textContent=db.name||'منظومة المبيعات';$('shop').value=db.name||''};
+$('saveShop').onclick=()=>{db.name=$('shop').value.trim();if(keep())say('تم الحفظ');showName()};
+showName();
+$('drive').onclick=async()=>{
+  const file=new File([JSON.stringify(db)],'sales-backup-'+iso(Date.now())+'.txt',{type:'text/plain'});
+  if(!navigator.canShare?.({files:[file]})){$('backup').click();say('المشاركة لا تعمل هنا. افتح المنظومة من رابط في المتصفح ثم أعد المحاولة');return}
+  try{await navigator.share({files:[file]})}catch(e){say('لم تُرسل النسخة')}
+};
+tab('sell');
+const drv=t=>$('drv').textContent=t;
+async function api(url,options={}){
+  const r=await fetch('https://www.googleapis.com/'+url,{...options,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}});
+  if(!r.ok)throw r.status;
+  return r.json();
+}
+function upload(){
+  if(!db.cid||(!db.p.length&&!db.s.length))return;
+  if(!token||Date.now()>expires)return drv('Drive غير متصل: اضغط «ربط حساب Google» من الإعدادات');
+  queue=queue.then(async()=>{
+    const name='sales-backup-'+iso(Date.now())+'.json';
+    const found=await api('drive/v3/files?q='+encodeURIComponent(`name='${name}' and trashed=false`));
+    const id=found.files[0]?.id||(await api('drive/v3/files',{method:'POST',body:JSON.stringify({name})})).id;
+    await api(`upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',body:JSON.stringify(db)});
+    drv('حُفظت في Drive الساعة '+new Date().toTimeString().slice(0,5));
+  }).catch(()=>drv('تعذّر الحفظ في Drive، البيانات محفوظة في الجهاز'));
+}
+$('cid').value=db.cid||'';
+$('link').onclick=()=>{
+  db.cid=$('cid').value.trim();keep();
+  if(!db.cid)return say('أدخل معرّف Google أولاً');
+  if(!window.google?.accounts)return say('تعذّر الاتصال بقوقل، تحقق من الإنترنت');
+  google.accounts.oauth2.initTokenClient({
+    client_id:db.cid,scope:'https://www.googleapis.com/auth/drive.file',
+    callback:r=>{
+      if(!r.access_token)return say('لم يتم الربط');
+      token=r.access_token;expires=Date.now()+(r.expires_in-60)*1000;say('تم الربط');upload();
+    }
+  }).requestAccessToken();
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&token)upload()});
+</script>
+</body>
+</html>
