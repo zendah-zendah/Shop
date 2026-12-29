@@ -293,12 +293,6 @@
               <button id="cancelSaleEditBtn" class="secondary hidden" type="button">إلغاء</button>
             </div>
           </form>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th><th>التاريخ</th><th>إجراء</th></tr></thead>
-              <tbody id="salesBody"></tbody>
-            </table>
-          </div>
         </div>
       </section>
 
@@ -843,6 +837,7 @@
     }
 
     function bindSaleRowActions(container) {
+      if (!container) return;
       container.querySelectorAll("[data-edit-sale]").forEach((btn) => btn.addEventListener("click", () => startEditSale(Number(btn.dataset.editSale))));
       container.querySelectorAll("[data-del-sale]").forEach((btn) => btn.addEventListener("click", () => deleteSale(Number(btn.dataset.delSale))));
     }
@@ -871,18 +866,22 @@
       document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
 
       const salesBody = document.getElementById("salesBody");
-      salesBody.innerHTML = sales.map((s, idx) => `<tr><td>${esc(s.name)}</td><td>${s.qty || 1}</td><td>${Number(s.total ?? s.price ?? 0).toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`).join("");
-      bindSaleRowActions(salesBody);
+      if (salesBody) {
+        salesBody.innerHTML = sales.map((s, idx) => `<tr><td>${esc(s.name)}</td><td>${s.qty || 1}</td><td>${Number(s.total ?? s.price ?? 0).toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`).join("");
+        bindSaleRowActions(salesBody);
+      }
 
       const reportSalesBody = document.getElementById("reportSalesBody");
-      reportSalesBody.innerHTML = sales.map((s, idx) => {
-        const total = Number(s.total ?? s.price ?? 0);
-        const qty = Number(s.qty || 1);
-        const cost = Number(s.cost || 0);
-        const profit = s.freeItem ? total : total - cost * qty;
-        return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "صنف حر" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`;
-      }).join("");
-      bindSaleRowActions(reportSalesBody);
+      if (reportSalesBody) {
+        reportSalesBody.innerHTML = sales.map((s, idx) => {
+          const total = Number(s.total ?? s.price ?? 0);
+          const qty = Number(s.qty || 1);
+          const cost = Number(s.cost || 0);
+          const profit = s.freeItem ? total : total - cost * qty;
+          return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "صنف حر" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`;
+        }).join("");
+        bindSaleRowActions(reportSalesBody);
+      }
 
       const select = document.getElementById("saleStockSelect");
       const prev = select.value;
