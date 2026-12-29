@@ -674,8 +674,6 @@
           </form>
 
           <div class="grid" style="margin-top:14px;">
-            <div class="stat"><div>إجمالي الصرف</div><div class="num" id="accTotalExpense" style="color:#dc2626;">0.00</div></div>
-            <div class="stat"><div>إجمالي القبض</div><div class="num" id="accTotalReceipt" style="color:#059669;">0.00</div></div>
             <div class="stat"><div>صافي الحسابات</div><div class="num" id="accVaultBalance">0.00</div></div>
           </div>
 
@@ -1652,8 +1650,6 @@
       document.getElementById("statTodayProfit").textContent = todayProfit.toFixed(2);
       document.getElementById("statTodayInvoices").textContent = todaySalesList.length;
 
-      document.getElementById("accTotalExpense").textContent = totalExpense.toFixed(2);
-      document.getElementById("accTotalReceipt").textContent = totalReceipt.toFixed(2);
       document.getElementById("accVaultBalance").textContent = accountsNet.toFixed(2);
 
       // حساب أرصدة الحسابات (رصيد / داين / مديون) مع تعديل وحذف وإشعار
