@@ -228,6 +228,18 @@
       background: rgba(52, 211, 153, 0.08);
     }
     .hidden { display: none; }
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .topbar, .nav, #loginView, #tab-home, #tab-sell, #tab-settings, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
+        display: none !important;
+      }
+      .card, .review-box, .stat {
+        background: #fff !important;
+        color: #000 !important;
+        border-color: #d1d5db !important;
+        box-shadow: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -326,7 +338,8 @@
             <div class="stat"><div>تكلفة المخزون (سعر الشراء)</div><div class="num" id="repStockCost">0.00</div></div>
           </div>
           <div class="row">
-            <button class="secondary" id="printReportBtn" type="button">طباعة / حفظ PDF</button>
+            <button class="secondary" id="printBtn" type="button">طباعة</button>
+            <button class="secondary" id="savePdfBtn" type="button">حفظ PDF</button>
           </div>
 
           <!-- سجل مراجعة حسب الفترة -->
@@ -507,6 +520,155 @@
         if (time > toDt.getTime()) return false;
       }
       return true;
+    }
+
+    function calcSaleProfit(s) {
+      const total = Number(s.total ?? s.price ?? 0);
+      const qty = Number(s.qty || 1);
+      const cost = Number(s.cost || 0);
+      return s.freeItem ? total : total - cost * qty;
+    }
+
+    function getFilteredSalesReportData() {
+      const sales = getSales();
+      const indexed = sales.map((s, idx) => ({ sale: s, idx }));
+      const rows = indexed.filter(({ sale }) => isSaleInRange(sale, activeDateFrom, activeDateTo));
+      const totalQty = rows.reduce((sum, { sale }) => sum + Number(sale.qty || 1), 0);
+      const totalAmount = rows.reduce((sum, { sale }) => sum + Number(sale.total ?? sale.price ?? 0), 0);
+      const totalProfit = rows.reduce((sum, { sale }) => sum + calcSaleProfit(sale), 0);
+      const periodLabel = (!activeDateFrom && !activeDateTo)
+        ? "جميع التواريخ"
+        : `من ${activeDateFrom || "البداية"} إلى ${activeDateTo || "النهاية"}`;
+      return { rows, totalQty, totalAmount, totalProfit, periodLabel };
+    }
+
+    function buildReportHtml(mode) {
+      const shopName = getSystemName();
+      const { rows, totalQty, totalAmount, totalProfit, periodLabel } = getFilteredSalesReportData();
+      const issuedAt = new Date().toLocaleString("ar");
+      const rowsHtml = rows.length
+        ? rows.map(({ sale: s }, i) => {
+            const total = Number(s.total ?? s.price ?? 0);
+            const qty = Number(s.qty || 1);
+            const profit = calcSaleProfit(s);
+            return `<tr>
+              <td>${i + 1}</td>
+              <td>${esc(s.name)}</td>
+              <td>${s.freeItem ? "صنف حر" : "مخزن"}</td>
+              <td>${qty}</td>
+              <td>${total.toFixed(2)}</td>
+              <td>${profit.toFixed(2)}</td>
+              <td>${esc(s.date)}</td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="7" style="text-align:center;">لا توجد مبيعات في الفترة المحددة.</td></tr>`;
+
+      const autoActionScript = mode === "pdf"
+        ? `window.addEventListener("load", () => setTimeout(() => window.print(), 250));`
+        : `window.addEventListener("load", () => setTimeout(() => window.print(), 200));`;
+
+      return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>${esc(shopName)} - تقرير المبيعات (${esc(periodLabel)})</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; color: #111827; background: #fff; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #059669; padding-bottom: 10px; margin-bottom: 14px; }
+    .header h1 { margin: 0 0 4px; font-size: 20px; color: #065f46; }
+    .meta { font-size: 12px; color: #4b5563; line-height: 1.6; }
+    .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+    .box { border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 10px; background: #f9fafb; }
+    .box .lbl { font-size: 11px; color: #4b5563; }
+    .box .val { font-size: 15px; font-weight: 800; color: #065f46; margin-top: 3px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th, td { border: 1px solid #d1d5db; padding: 6px 6px; text-align: right; }
+    th { background: #ecfdf5; color: #065f46; font-weight: 700; }
+    tfoot td { background: #f0fdf4; font-weight: 800; color: #065f46; border-top: 2px solid #059669; }
+    .hint { margin-top: 10px; font-size: 11px; color: #6b7280; }
+    @media print { .hint { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>${esc(shopName)}</h1>
+      <div class="meta">كشف مبيعات تفصيلي حسب الفترة: <strong>${esc(periodLabel)}</strong></div>
+    </div>
+    <div class="meta" style="text-align:left;">
+      <div>النوع: ${mode === "pdf" ? "حفظ PDF" : "طباعة"}</div>
+      <div>تاريخ الإصدار: ${esc(issuedAt)}</div>
+    </div>
+  </div>
+  <div class="summary">
+    <div class="box"><div class="lbl">عدد الفواتير</div><div class="val">${rows.length}</div></div>
+    <div class="box"><div class="lbl">إجمالي الكميات</div><div class="val">${totalQty}</div></div>
+    <div class="box"><div class="lbl">إجمالي المبيعات</div><div class="val">${totalAmount.toFixed(2)}</div></div>
+    <div class="box"><div class="lbl">إجمالي الأرباح</div><div class="val">${totalProfit.toFixed(2)}</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>الصنف</th>
+        <th>النوع</th>
+        <th>الكمية</th>
+        <th>الإجمالي</th>
+        <th>الربح</th>
+        <th>التاريخ</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+    <tfoot>
+      <tr>
+        <td colspan="3">الإجمالي</td>
+        <td>${totalQty}</td>
+        <td>${totalAmount.toFixed(2)}</td>
+        <td>${totalProfit.toFixed(2)}</td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+  <div class="hint">${mode === "pdf" ? "في نافذة المشاركة/الطباعة في Safari اختر «حفظ في الملفات» أو «Save as PDF»." : "اختر الطابعة المناسبة ثم اضغط طباعة."}</div>
+  <script>${autoActionScript}<\/script>
+</body>
+</html>`;
+    }
+
+    function openReportOutput(mode) {
+      const { rows } = getFilteredSalesReportData();
+      if (!rows.length) {
+        alert("لا توجد مبيعات في الفترة المحددة للطباعة أو الحفظ.");
+        return;
+      }
+      const html = buildReportHtml(mode);
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, "_blank", "noopener");
+      if (!win) {
+        const iframe = document.createElement("iframe");
+        iframe.style.position = "fixed";
+        iframe.style.right = "0";
+        iframe.style.bottom = "0";
+        iframe.style.width = "0";
+        iframe.style.height = "0";
+        iframe.style.border = "0";
+        iframe.src = url;
+        document.body.appendChild(iframe);
+        iframe.onload = () => {
+          setTimeout(() => {
+            iframe.contentWindow?.print();
+            setTimeout(() => {
+              iframe.remove();
+              URL.revokeObjectURL(url);
+            }, 1500);
+          }, 250);
+        };
+        return;
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
 
     function setSyncStatus(msg) {
@@ -825,9 +987,7 @@
             sessionStorage.removeItem("pos_fail_count");
             sessionStorage.removeItem("pos_lock_until");
             return { ok: true, isMaster: false, cloud: true, offline: false };
-          } catch {
-            // إذا فشل الاتصال الفعلي رغم أن navigator.onLine true، جرّب الأوفلاين إن وُجد
-          }
+          } catch {}
         }
 
         if (await verifyOfflineAuth(cleanUser, password || "")) {
@@ -929,13 +1089,6 @@
       container.querySelectorAll("[data-del-sale]").forEach((btn) => btn.addEventListener("click", () => deleteSale(Number(btn.dataset.delSale))));
     }
 
-    function calcSaleProfit(s) {
-      const total = Number(s.total ?? s.price ?? 0);
-      const qty = Number(s.qty || 1);
-      const cost = Number(s.cost || 0);
-      return s.freeItem ? total : total - cost * qty;
-    }
-
     function renderAll() {
       const sales = getSales();
       const stock = getStock();
@@ -954,12 +1107,7 @@
       document.getElementById("repStockValue").textContent = stockValue.toFixed(2);
       document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
 
-      const indexedSales = sales.map((s, idx) => ({ sale: s, idx }));
-      const filteredSales = indexedSales.filter(({ sale }) => isSaleInRange(sale, activeDateFrom, activeDateTo));
-
-      const rangeQtyTotal = filteredSales.reduce((sum, { sale }) => sum + Number(sale.qty || 1), 0);
-      const rangeSalesTotal = filteredSales.reduce((sum, { sale }) => sum + Number(sale.total ?? sale.price ?? 0), 0);
-      const rangeProfitTotal = filteredSales.reduce((sum, { sale }) => sum + calcSaleProfit(sale), 0);
+      const { rows: filteredSales, totalQty: rangeQtyTotal, totalAmount: rangeSalesTotal, totalProfit: rangeProfitTotal } = getFilteredSalesReportData();
 
       document.getElementById("rangeSales").textContent = rangeSalesTotal.toFixed(2);
       document.getElementById("rangeProfit").textContent = rangeProfitTotal.toFixed(2);
@@ -1014,6 +1162,9 @@
       document.getElementById("dateToInput").value = "";
       renderAll();
     });
+
+    document.getElementById("printBtn")?.addEventListener("click", () => openReportOutput("print"));
+    document.getElementById("savePdfBtn")?.addEventListener("click", () => openReportOutput("pdf"));
 
     async function showApp(role, isCloud = false) {
       document.getElementById("loginView").classList.add("hidden");
@@ -1167,7 +1318,6 @@
     });
 
     document.getElementById("cancelSaleEditBtn").addEventListener("click", resetSaleForm);
-    document.getElementById("printReportBtn").addEventListener("click", () => window.print());
 
     document.getElementById("shopNameInput").addEventListener("input", (e) => {
       const name = e.target.value;
