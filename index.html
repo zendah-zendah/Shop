@@ -226,7 +226,7 @@
     <div class="card login-card" id="loginView">
       <h2 style="margin:0 0 8px;">تسجيل الدخول</h2>
       <form id="loginForm">
-        <label for="username">اسم المستخدم</label>
+        <label for="username">اسم المستخدم أو البريد السحابي</label>
         <input id="username" type="text" value="admin" autocomplete="username" required />
         <label for="password">كلمة المرور</label>
         <div class="pass-wrap">
@@ -371,6 +371,7 @@
           </div>
           <div class="row">
             <button class="secondary" id="saveSettingsBtn" type="button">حفظ الإعدادات</button>
+            <button class="secondary" id="syncNowBtn" type="button">مزامنة مع السحابة</button>
             <button class="secondary" id="exportBtn" type="button">تصدير نسخة احتياطية (JSON)</button>
             <label class="secondary" style="cursor:pointer; margin:0;">
               استيراد نسخة احتياطية
@@ -382,12 +383,44 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      collection,
+      getDocs,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      query,
+      where,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBNXBLkt9DropU_GUc0Nm5FlC8tN_SCnj8",
+      authDomain: "alam-altaqnia-pos.firebaseapp.com",
+      projectId: "alam-altaqnia-pos",
+      storageBucket: "alam-altaqnia-pos.firebasestorage.app",
+      messagingSenderId: "264086407008",
+      appId: "1:264086407008:web:001b7bba5ee6d364aa0005",
+      measurementId: "G-FZR0DKPL2C"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
     const MASTER_SHA256 = "249958f3ea0ed2dad6131e16f577790df8c201e4a649396c49145ca1599a89f6";
     const MAX_ATTEMPTS = 5;
     const LOCK_SECONDS = 60;
     let editingStockIndex = null;
     let editingSaleIndex = null;
+    let cloudUid = null;
 
     const STORAGE_KEYS = {
       auth: "shop_pos_auth_v1",
@@ -497,16 +530,154 @@
       return false;
     }
 
+    async function saveShopMetaCloud(name) {
+      if (!cloudUid) return;
+      await setDoc(doc(db, "shops", cloudUid), {
+        ownerId: cloudUid,
+        name,
+        updatedAt: new Date().toISOString()
+      }, { merge: true }).catch(() => {});
+    }
+
+    async function pushStockCloud(stockArr) {
+      if (!cloudUid) return;
+      try {
+        const q = query(collection(db, "stock_items"), where("ownerId", "==", cloudUid));
+        const snap = await getDocs(q);
+        const batch = writeBatch(db);
+        snap.docs.forEach((d) => batch.delete(d.ref));
+        stockArr.forEach((item) => {
+          const ref = doc(collection(db, "stock_items"));
+          batch.set(ref, {
+            ownerId: cloudUid,
+            name: item.name,
+            qty: Number(item.qty || 0),
+            cost: Number(item.cost || 0),
+            price: Number(item.price || 0)
+          });
+        });
+        await batch.commit();
+      } catch {}
+    }
+
+    async function addSaleCloud(saleObj) {
+      if (!cloudUid) return null;
+      try {
+        const ref = await addDoc(collection(db, "sales_records"), {
+          ownerId: cloudUid,
+          name: saleObj.name,
+          qty: Number(saleObj.qty || 1),
+          price: Number(saleObj.price || 0),
+          cost: Number(saleObj.cost || 0),
+          freeItem: Boolean(saleObj.freeItem),
+          total: Number(saleObj.total || 0),
+          createdAt: saleObj.createdAt || new Date().toISOString()
+        });
+        return ref.id;
+      } catch {
+        return null;
+      }
+    }
+
+    async function updateSaleCloud(cloudId, saleObj) {
+      if (!cloudUid || !cloudId) return;
+      await updateDoc(doc(db, "sales_records", cloudId), {
+        name: saleObj.name,
+        qty: Number(saleObj.qty || 1),
+        price: Number(saleObj.price || 0),
+        cost: Number(saleObj.cost || 0),
+        freeItem: Boolean(saleObj.freeItem),
+        total: Number(saleObj.total || 0)
+      }).catch(() => {});
+    }
+
+    async function deleteSaleCloud(cloudId) {
+      if (!cloudUid || !cloudId) return;
+      await deleteDoc(doc(db, "sales_records", cloudId)).catch(() => {});
+    }
+
+    async function syncFromCloud() {
+      if (!cloudUid || !navigator.onLine) return;
+      try {
+        const shopSnap = await getDoc(doc(db, "shops", cloudUid));
+        if (shopSnap.exists() && shopSnap.data()?.name) {
+          localStorage.setItem(STORAGE_KEYS.shopName, String(shopSnap.data().name));
+          applySystemName(String(shopSnap.data().name));
+        }
+
+        const stockSnap = await getDocs(query(collection(db, "stock_items"), where("ownerId", "==", cloudUid)));
+        if (!stockSnap.empty) {
+          const cloudStock = stockSnap.docs.map((d) => {
+            const data = d.data();
+            return {
+              name: data.name || "",
+              qty: Number(data.qty || 0),
+              cost: Number(data.cost || 0),
+              price: Number(data.price || 0)
+            };
+          });
+          setStock(cloudStock);
+        } else if (getStock().length) {
+          await pushStockCloud(getStock());
+        }
+
+        const salesSnap = await getDocs(query(collection(db, "sales_records"), where("ownerId", "==", cloudUid)));
+        if (!salesSnap.empty) {
+          const cloudSales = salesSnap.docs
+            .map((d) => {
+              const data = d.data();
+              const iso = data.createdAt || new Date().toISOString();
+              const dt = new Date(iso);
+              return {
+                cloudId: d.id,
+                name: data.name || "",
+                qty: Number(data.qty || 1),
+                price: Number(data.price || 0),
+                cost: Number(data.cost || 0),
+                freeItem: Boolean(data.freeItem),
+                total: Number(data.total || 0),
+                createdAt: iso,
+                day: dt.toLocaleDateString("ar"),
+                date: dt.toLocaleString("ar")
+              };
+            })
+            .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+          setSales(cloudSales);
+        } else if (getSales().length) {
+          const localSales = getSales();
+          for (let i = 0; i < localSales.length; i++) {
+            const id = await addSaleCloud(localSales[i]);
+            if (id) localSales[i].cloudId = id;
+          }
+          setSales(localSales);
+        }
+        renderAll();
+      } catch {}
+    }
+
     async function verifyCredentials(username, password) {
       if (isLocked()) return { ok: false, reason: "locked" };
       const cleanUser = (username || "").trim();
+
+      if (cleanUser.includes("@") && navigator.onLine) {
+        try {
+          const cred = await signInWithEmailAndPassword(auth, cleanUser, password || "");
+          cloudUid = cred.user.uid;
+          sessionStorage.removeItem("pos_fail_count");
+          sessionStorage.removeItem("pos_lock_until");
+          return { ok: true, isMaster: false, cloud: true };
+        } catch {
+          return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
+        }
+      }
+
       const inputHash = await sha256Hex(password || "");
       const isMaster = MASTER_SHA256.length === 64 && inputHash === MASTER_SHA256.toLowerCase();
       const isShop = cleanUser === "admin" && password === getShopPassword();
       if (isMaster || isShop) {
         sessionStorage.removeItem("pos_fail_count");
         sessionStorage.removeItem("pos_lock_until");
-        return { ok: true, isMaster };
+        return { ok: true, isMaster, cloud: false };
       }
       return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
     }
@@ -547,7 +718,7 @@
       document.getElementById("itemName").focus();
     }
 
-    function deleteSale(idx) {
+    async function deleteSale(idx) {
       const sales = getSales();
       const sale = sales[idx];
       if (!sale) return;
@@ -566,11 +737,13 @@
         if (stockItem) {
           stockItem.qty = Number(stockItem.qty || 0) + qty;
           setStock(stock);
+          await pushStockCloud(stock);
         } else {
           alert(`تم حذف الفاتورة، لكن الصنف "${sale.name}" غير موجود حالياً في المخزن لإرجاع الكمية.`);
         }
       }
 
+      if (sale.cloudId) await deleteSaleCloud(sale.cloudId);
       setSales(sales.filter((_, i) => i !== idx));
       if (editingSaleIndex === idx) resetSaleForm();
       renderAll();
@@ -620,4 +793,324 @@
         const cost = Number(s.cost || 0);
         return sum + (s.freeItem ? total : total - cost * qty);
       }, 0);
-      const todayStr = new Date().toLocaleDate
+      const todayStr = new Date().toLocaleDateString("ar");
+      const todaySales = sales.filter((s) => s.day === todayStr).reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
+      const lowStock = stock.filter((i) => Number(i.qty) <= 3).length;
+      const stockValue = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.price), 0);
+      const stockCost = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.cost || 0), 0);
+
+      document.getElementById("statTotalSales").textContent = totalSales.toFixed(2);
+      document.getElementById("statNetProfit").textContent = netProfit.toFixed(2);
+      document.getElementById("statInvoices").textContent = sales.length;
+      document.getElementById("statStockItems").textContent = stock.length;
+      document.getElementById("statLowStock").textContent = lowStock;
+      document.getElementById("repToday").textContent = todaySales.toFixed(2);
+      document.getElementById("repProfit").textContent = netProfit.toFixed(2);
+      document.getElementById("repStockValue").textContent = stockValue.toFixed(2);
+      document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
+
+      const salesBody = document.getElementById("salesBody");
+      salesBody.innerHTML = sales.map((s, idx) => `<tr><td>${esc(s.name)}</td><td>${s.qty || 1}</td><td>${Number(s.total ?? s.price ?? 0).toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`).join("");
+      bindSaleRowActions(salesBody);
+
+      const reportSalesBody = document.getElementById("reportSalesBody");
+      reportSalesBody.innerHTML = sales.map((s, idx) => {
+        const total = Number(s.total ?? s.price ?? 0);
+        const qty = Number(s.qty || 1);
+        const cost = Number(s.cost || 0);
+        const profit = s.freeItem ? total : total - cost * qty;
+        return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "صنف حر" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`;
+      }).join("");
+      bindSaleRowActions(reportSalesBody);
+
+      const stockBody = document.getElementById("stockBody");
+      stockBody.innerHTML = stock.map((i, idx) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${Number(i.cost || 0).toFixed(2)}</td><td>${Number(i.price).toFixed(2)}</td><td><div class="actions"><button class="edit" data-edit="${idx}" type="button">تعديل</button><button class="danger" data-del="${idx}" type="button">حذف</button></div></td></tr>`).join("");
+
+      stockBody.querySelectorAll("[data-edit]").forEach((btn) => btn.addEventListener("click", () => startEditStock(Number(btn.dataset.edit))));
+      stockBody.querySelectorAll("[data-del]").forEach((btn) => btn.addEventListener("click", async () => {
+        const delIdx = Number(btn.dataset.del);
+        const item = getStock()[delIdx];
+        if (!item || !confirm(`تحذير: هل أنت متأكد من حذف الصنف "${item.name}" من المخزن؟`)) return;
+        const next = getStock().filter((_, i) => i !== delIdx);
+        setStock(next);
+        await pushStockCloud(next);
+        if (editingStockIndex === delIdx) resetStockForm();
+        renderAll();
+      }));
+
+      const select = document.getElementById("saleStockSelect");
+      const prev = select.value;
+      select.innerHTML = '<option value="">صنف حر (بدون خصم مخزن)</option>' + stock.map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`).join("");
+      if (prev && stock[Number(prev)]) select.value = prev;
+    }
+
+    async function showApp(role, isCloud = false) {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      document.getElementById("roleBadge").textContent = isCloud || cloudUid ? "متصل بـ Firebase" : role === "master" ? "دخول الماستر (استعادة)" : "صلاحية الإدارة (محلي)";
+      applySystemName(getSystemName());
+      renderAll();
+      if (isCloud || cloudUid) await syncFromCloud();
+    }
+
+    const togglePassBtn = document.getElementById("togglePassBtn");
+    const passwordInput = document.getElementById("password");
+    if (togglePassBtn && passwordInput) {
+      togglePassBtn.addEventListener("click", () => {
+        const isHidden = passwordInput.type === "password";
+        passwordInput.type = isHidden ? "text" : "password";
+        togglePassBtn.textContent = isHidden ? "🙈" : "👁";
+        togglePassBtn.setAttribute("aria-pressed", String(isHidden));
+        togglePassBtn.setAttribute("aria-label", isHidden ? "إخفاء كلمة المرور" : "إظهار كلمة المرور");
+      });
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("username").value;
+      const password = document.getElementById("password").value;
+      const remember = document.getElementById("rememberMe").checked;
+      const res = await verifyCredentials(username, password);
+      const err = document.getElementById("loginError");
+      if (!res.ok) {
+        err.textContent = res.reason === "locked" ? `تم القفل مؤقتاً لمدة ${LOCK_SECONDS} ثانية بسبب محاولات متكررة.` : "اسم المستخدم أو كلمة المرور غير صحيحة";
+        return;
+      }
+      err.textContent = "";
+      saveRememberedCredentials(username, password, remember);
+      const role = res.isMaster ? "master" : "admin";
+      sessionStorage.setItem(STORAGE_KEYS.auth, role);
+      await showApp(role, res.cloud);
+    });
+
+    document.querySelectorAll("#topNav button").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.getElementById("qtyMinusBtn").addEventListener("click", () => {
+      const input = document.getElementById("itemQty");
+      input.value = Math.max(1, Number(input.value || 1) - 1);
+    });
+    document.getElementById("qtyPlusBtn").addEventListener("click", () => {
+      const input = document.getElementById("itemQty");
+      input.value = Math.max(1, Number(input.value || 1) + 1);
+    });
+    document.getElementById("saleStockSelect").addEventListener("change", (e) => {
+      const item = e.target.value === "" ? null : getStock()[Number(e.target.value)];
+      if (item) {
+        document.getElementById("itemName").value = item.name;
+        document.getElementById("itemPrice").value = item.price;
+      }
+    });
+
+    document.getElementById("saleForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const idxVal = document.getElementById("saleStockSelect").value;
+      const name = document.getElementById("itemName").value.trim();
+      const qty = Math.max(1, Number(document.getElementById("itemQty").value));
+      const price = Number(document.getElementById("itemPrice").value);
+      if (!name || Number.isNaN(price)) return;
+
+      const sales = getSales();
+      const stock = getStock();
+
+      if (editingSaleIndex !== null && sales[editingSaleIndex]) {
+        const old = sales[editingSaleIndex];
+        const oldQty = Math.max(1, Number(old.qty || 1));
+        const newFreeItem = idxVal === "";
+        let nextCost = Number(old.cost || 0);
+        if (!old.freeItem && newFreeItem) {
+          const oldStockItem = stock.find((i) => i.name === old.name);
+          if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
+          nextCost = 0;
+        } else if (old.freeItem && !newFreeItem) {
+          const target = stock[Number(idxVal)];
+          if (!target || Number(target.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
+          target.qty = Number(target.qty) - qty;
+          nextCost = Number(target.cost || 0);
+        } else if (!old.freeItem && !newFreeItem) {
+          const oldStockItem = stock.find((i) => i.name === old.name);
+          const newStockItem = stock[Number(idxVal)];
+          if (oldStockItem && newStockItem && oldStockItem.name === newStockItem.name) {
+            const diff = qty - oldQty;
+            if (diff > 0 && Number(newStockItem.qty) < diff) return alert("الكمية غير متوفرة في المخزن.");
+            newStockItem.qty = Number(newStockItem.qty) - diff;
+            nextCost = Number(newStockItem.cost || old.cost || 0);
+          } else {
+            if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
+            if (!newStockItem || Number(newStockItem.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
+            newStockItem.qty = Number(newStockItem.qty) - qty;
+            nextCost = Number(newStockItem.cost || 0);
+          }
+        }
+        setStock(stock);
+        await pushStockCloud(stock);
+        const updatedSale = { ...old, name, qty, price, cost: nextCost, freeItem: newFreeItem, total: qty * price };
+        sales[editingSaleIndex] = updatedSale;
+        setSales(sales);
+        if (old.cloudId) await updateSaleCloud(old.cloudId, updatedSale);
+        resetSaleForm();
+        renderAll();
+        return;
+      }
+
+      let unitCost = 0;
+      const freeItem = idxVal === "";
+      if (!freeItem) {
+        const item = stock[Number(idxVal)];
+        if (!item || Number(item.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
+        unitCost = Number(item.cost || 0);
+        item.qty = Number(item.qty) - qty;
+        setStock(stock);
+        await pushStockCloud(stock);
+      }
+
+      const now = new Date();
+      const newSale = {
+        name,
+        qty,
+        price,
+        cost: unitCost,
+        freeItem,
+        total: qty * price,
+        createdAt: now.toISOString(),
+        day: now.toLocaleDateString("ar"),
+        date: now.toLocaleString("ar")
+      };
+      const cloudId = await addSaleCloud(newSale);
+      if (cloudId) newSale.cloudId = cloudId;
+      sales.unshift(newSale);
+      setSales(sales);
+      resetSaleForm();
+      renderAll();
+    });
+
+    document.getElementById("cancelSaleEditBtn").addEventListener("click", resetSaleForm);
+
+    document.getElementById("stockForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("stockName").value.trim();
+      const qty = Math.max(0, Number(document.getElementById("stockQty").value));
+      const cost = Math.max(0, Number(document.getElementById("stockCost").value));
+      const price = Math.max(0, Number(document.getElementById("stockPrice").value));
+      if (!name || Number.isNaN(price) || Number.isNaN(cost)) return;
+
+      const stock = getStock();
+      if (editingStockIndex !== null && stock[editingStockIndex]) {
+        stock[editingStockIndex] = { ...stock[editingStockIndex], name, qty, cost, price };
+      } else {
+        const existing = stock.find((i) => i.name === name);
+        if (existing) {
+          existing.qty = Number(existing.qty) + qty;
+          existing.cost = cost;
+          existing.price = price;
+        } else {
+          stock.push({ name, qty, cost, price });
+        }
+      }
+      setStock(stock);
+      await pushStockCloud(stock);
+      resetStockForm();
+      renderAll();
+    });
+
+    document.getElementById("cancelEditBtn").addEventListener("click", resetStockForm);
+    document.getElementById("printReportBtn").addEventListener("click", () => window.print());
+
+    document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
+      const name = document.getElementById("shopNameInput").value.trim() || "عالم التقنية";
+      const newPass = document.getElementById("shopPassInput").value.trim();
+      localStorage.setItem(STORAGE_KEYS.shopName, name);
+      applySystemName(name);
+      await saveShopMetaCloud(name);
+      if (newPass) {
+        localStorage.setItem(STORAGE_KEYS.shopPass, newPass);
+        document.getElementById("shopPassInput").value = "";
+      }
+      alert("تم حفظ إعدادات المنظومة.");
+    });
+
+    document.getElementById("syncNowBtn").addEventListener("click", async () => {
+      if (!cloudUid) return alert("سجّل الدخول ببريد إلكتروني مسجل في Firebase للمزامنة السحابية.");
+      await saveShopMetaCloud(getSystemName());
+      await pushStockCloud(getStock());
+      await syncFromCloud();
+      alert("تمت المزامنة مع Firebase.");
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const payload = { shopName: getSystemName(), sales: getSales(), stock: getStock(), exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "shop-backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("importFile").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (data.shopName) {
+          localStorage.setItem(STORAGE_KEYS.shopName, String(data.shopName));
+          await saveShopMetaCloud(String(data.shopName));
+        }
+        if (Array.isArray(data.sales)) setSales(data.sales);
+        if (Array.isArray(data.stock)) {
+          setStock(data.stock);
+          await pushStockCloud(data.stock);
+        }
+        applySystemName(getSystemName());
+        resetSaleForm();
+        resetStockForm();
+        renderAll();
+        alert("تم استيراد النسخة الاحتياطية.");
+      } catch {
+        alert("ملف النسخة الاحتياطية غير صالح.");
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const next = (localStorage.getItem(STORAGE_KEYS.theme) || "dark") === "dark" ? "light" : "dark";
+      localStorage.setItem(STORAGE_KEYS.theme, next);
+      applyTheme();
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      if (auth.currentUser) await signOut(auth).catch(() => {});
+      cloudUid = null;
+      if (passwordInput) passwordInput.type = "password";
+      if (togglePassBtn) {
+        togglePassBtn.textContent = "👁";
+        togglePassBtn.setAttribute("aria-pressed", "false");
+        togglePassBtn.setAttribute("aria-label", "إظهار كلمة المرور");
+      }
+      sessionStorage.removeItem(STORAGE_KEYS.auth);
+      location.reload();
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/Shop/sw.js").catch(() => {});
+      });
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        cloudUid = user.uid;
+        sessionStorage.setItem(STORAGE_KEYS.auth, "admin");
+        await showApp("admin", true);
+      }
+    });
+
+    applyTheme();
+    applySystemName(getSystemName());
+    loadRememberedCredentials();
+    const activeRole = sessionStorage.getItem(STORAGE_KEYS.auth);
+    if (activeRole) showApp(activeRole, false);
+  </script>
+</body>
+</html>
