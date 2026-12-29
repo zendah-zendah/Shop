@@ -246,22 +246,6 @@
       color: #ffffff;
       border-color: #059669;
     }
-    .tx-pill-expense {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 700;
-      color: #dc2626;
-      background: rgba(220, 38, 38, 0.12);
-    }
-    .tx-pill-receipt {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 700;
-      color: #059669;
-      background: rgba(5, 150, 105, 0.12);
-    }
     .status-debtor { color: #059669; font-weight: 800; }
     .status-creditor { color: #dc2626; font-weight: 800; }
     .status-zero { color: var(--muted); font-weight: 700; }
@@ -703,27 +687,10 @@
                   <th>الحساب باسم</th>
                   <th>الرصيد</th>
                   <th>الحالة</th>
-                </tr>
-              </thead>
-              <tbody id="accountBalancesBody"></tbody>
-            </table>
-          </div>
-
-          <h4 style="margin:18px 0 6px;">سجل الحسابات</h4>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>النوع</th>
-                  <th>الحساب باسم</th>
-                  <th>البند</th>
-                  <th>المبلغ</th>
-                  <th>ملاحظة</th>
-                  <th>التاريخ</th>
                   <th>إجراء</th>
                 </tr>
               </thead>
-              <tbody id="accountsBody"></tbody>
+              <tbody id="accountBalancesBody"></tbody>
             </table>
           </div>
         </div>
@@ -972,6 +939,36 @@
       document.getElementById("cancelAccEditBtn").classList.remove("hidden");
       document.getElementById("accNamePopover")?.classList.add("hidden");
       document.getElementById("accAmount").focus();
+    }
+
+    function startEditAccountByName(accountName) {
+      const accounts = getAccounts();
+      const target = String(accountName || "").trim();
+      const idx = accounts.findIndex((a) => String(a.accountName || "").trim() === target);
+      if (idx < 0) return;
+      startEditAccountEntry(idx);
+    }
+
+    async function deleteAccountByName(accountName, bal, statusLabel) {
+      const target = String(accountName || "").trim();
+      if (!target) return;
+      const ok = confirm(
+        `إشعار تأكيد الحذف:\nهل أنت متأكد من حذف حساب (${target})؟\nالرصيد الحالي: ${Number(bal || 0).toFixed(2)}\nالحالة: ${statusLabel}\nسيتم حذف جميع القيود المرتبطة بهذا الحساب من المنظومة.`
+      );
+      if (!ok) return;
+
+      const accounts = getAccounts();
+      const remaining = [];
+      for (const entry of accounts) {
+        if (String(entry.accountName || "").trim() === target) {
+          if (entry.cloudId) await deleteAccountCloud(entry.cloudId);
+        } else {
+          remaining.push(entry);
+        }
+      }
+      setAccounts(remaining);
+      if (editingAccountIndex !== null) resetAccountForm();
+      renderAll();
     }
 
     function parseSaleDate(sale) {
@@ -1592,21 +1589,6 @@
       renderAll();
     }
 
-    async function deleteAccountEntry(idx) {
-      const accounts = getAccounts();
-      const entry = accounts[idx];
-      if (!entry) return;
-      const label = entry.type === "receipt" ? "قبض" : "صرف";
-      const ok = confirm(
-        `إشعار تأكيد الحذف:\nهل تريد حذف قيد (${label})؟\nالحساب: ${entry.accountName || "-"}\nالبند: ${entry.clause || "-"}\nالمبلغ: ${Number(entry.amount || 0).toFixed(2)}`
-      );
-      if (!ok) return;
-      if (entry.cloudId) await deleteAccountCloud(entry.cloudId);
-      setAccounts(accounts.filter((_, i) => i !== idx));
-      if (editingAccountIndex === idx) resetAccountForm();
-      renderAll();
-    }
-
     function switchTab(tab) {
       document.querySelectorAll(".tab-section").forEach((el) => el.classList.add("hidden"));
       document.getElementById("tab-" + tab)?.classList.remove("hidden");
@@ -1646,7 +1628,7 @@
       document.getElementById("accTotalReceipt").textContent = totalReceipt.toFixed(2);
       document.getElementById("accVaultBalance").textContent = accountsNet.toFixed(2);
 
-      // حساب أرصدة الحسابات (رصيد / داين / مديون)
+      // حساب أرصدة الحسابات (رصيد / داين / مديون) مع تعديل وحذف وإشعار
       const balancesMap = new Map();
       accounts.forEach((a) => {
         const name = String(a.accountName || "").trim();
@@ -1667,37 +1649,27 @@
                 <td><strong>${esc(name)}</strong></td>
                 <td class="${statusClass}">${bal.toFixed(2)}</td>
                 <td><span class="${statusClass}">${statusLabel}</span></td>
-              </tr>`;
-            }).join("")
-          : `<tr><td colspan="3" style="text-align:center; color:var(--muted);">لا توجد أرصدة مسجلة بعد.</td></tr>`;
-      }
-
-      const accountsBody = document.getElementById("accountsBody");
-      if (accountsBody) {
-        accountsBody.innerHTML = accounts.length
-          ? accounts.map((a, idx) => {
-              const isReceipt = a.type === "receipt";
-              return `<tr>
-                <td><span class="${isReceipt ? "tx-pill-receipt" : "tx-pill-expense"}">${isReceipt ? "قبض" : "صرف"}</span></td>
-                <td>${esc(a.accountName)}</td>
-                <td>${esc(a.clause || "-")}</td>
-                <td>${Number(a.amount || 0).toFixed(2)}</td>
-                <td>${esc(a.note || "-")}</td>
-                <td>${esc(a.date || "")}</td>
                 <td>
                   <div class="actions">
-                    <button class="edit" data-edit-acc="${idx}" type="button">تعديل</button>
-                    <button class="danger" data-del-acc="${idx}" type="button">حذف</button>
+                    <button class="edit" data-edit-bal="${esc(name)}" type="button">تعديل</button>
+                    <button class="danger" data-del-bal="${esc(name)}" data-bal-val="${bal}" data-bal-status="${esc(statusLabel)}" type="button">حذف</button>
                   </div>
                 </td>
               </tr>`;
             }).join("")
-          : `<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد قيود مسجلة في سجل الحسابات بعد.</td></tr>`;
-        accountsBody.querySelectorAll("[data-edit-acc]").forEach((btn) =>
-          btn.addEventListener("click", () => startEditAccountEntry(Number(btn.dataset.editAcc)))
+          : `<tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد أرصدة مسجلة بعد.</td></tr>`;
+
+        balancesBody.querySelectorAll("[data-edit-bal]").forEach((btn) =>
+          btn.addEventListener("click", () => startEditAccountByName(btn.dataset.editBal || ""))
         );
-        accountsBody.querySelectorAll("[data-del-acc]").forEach((btn) =>
-          btn.addEventListener("click", () => deleteAccountEntry(Number(btn.dataset.delAcc)))
+        balancesBody.querySelectorAll("[data-del-bal]").forEach((btn) =>
+          btn.addEventListener("click", () =>
+            deleteAccountByName(
+              btn.dataset.delBal || "",
+              Number(btn.dataset.balVal || 0),
+              btn.dataset.balStatus || ""
+            )
+          )
         );
       }
 
