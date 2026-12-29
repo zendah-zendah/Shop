@@ -303,7 +303,7 @@
           <div class="badge" id="roleBadge">متصل بـ Firebase</div>
           <h3 style="margin:0 0 8px;">ملخص المنظومة</h3>
           <div class="grid">
-            <div class="stat"><div>الخزينة (إجمالي ثابت)</div><div class="num" id="statVault">0.00</div></div>
+            <div class="stat"><div>الخزينة</div><div class="num" id="statVault">0.00</div></div>
             <div class="stat"><div>مبيعات اليوم</div><div class="num" id="statTodaySales">0.00</div></div>
             <div class="stat"><div>ربح اليوم</div><div class="num" id="statTodayProfit">0.00</div></div>
             <div class="stat"><div>فواتير اليوم</div><div class="num" id="statTodayInvoices">0</div></div>
@@ -351,7 +351,7 @@
           <div class="grid">
             <div class="stat"><div>مبيعات اليوم</div><div class="num" id="repToday">0.00</div></div>
             <div class="stat"><div>ربح اليوم</div><div class="num" id="repTodayProfit">0.00</div></div>
-            <div class="stat"><div>الخزينة (إجمالي ثابت)</div><div class="num" id="repVault">0.00</div></div>
+            <div class="stat"><div>الخزينة</div><div class="num" id="repVault">0.00</div></div>
             <div class="stat"><div>قيمة المخزون (سعر البيع)</div><div class="num" id="repStockValue">0.00</div></div>
             <div class="stat"><div>تكلفة المخزون (سعر الشراء)</div><div class="num" id="repStockCost">0.00</div></div>
           </div>
@@ -1185,10 +1185,8 @@
       const sales = getSales();
       const stock = getStock();
 
-      // الخزينة: إجمالي ثابت لكل المبيعات المحفوظة
       const vaultTotal = sales.reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
 
-      // اليوم بيومه
       const todaySalesList = sales.filter((s) => isSameDay(s));
       const todaySales = todaySalesList.reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
       const todayProfit = todaySalesList.reduce((sum, s) => sum + calcSaleProfit(s), 0);
