@@ -442,7 +442,7 @@
     .hidden { display: none; }
     @media print {
       body { background: #fff !important; color: #000 !important; }
-      .topbar, .nav, #loginView, #tab-home, #tab-sell, #tab-accounts, #settingsModal, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
+      .topbar, .nav, #loginView, #tab-home, #tab-sell, #tab-stock, #tab-accounts, #settingsModal, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
         display: none !important;
       }
       .card, .review-box, .stat {
@@ -497,6 +497,7 @@
         <button type="button" data-tab="home" class="active">الرئيسية</button>
         <button type="button" data-tab="sell">البيع</button>
         <button type="button" data-tab="reports">التقارير</button>
+        <button type="button" data-tab="stock">المخزن</button>
         <button type="button" data-tab="accounts">الحسابات</button>
         <button type="button" class="menu-trigger" id="openSettingsModalBtn" aria-label="القائمة والإعدادات" title="القائمة والإعدادات">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -615,6 +616,57 @@
                   <td colspan="2"></td>
                 </tr>
               </tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- تبويب المخزن -->
+      <section id="tab-stock" class="tab-section hidden">
+        <div class="card">
+          <h3 id="stockFormTitle" style="margin:0 0 8px;">إضافة منتج إلى المخزن</h3>
+          <form id="stockForm" class="grid">
+            <div>
+              <label for="stockName">اسم المنتج</label>
+              <input id="stockName" type="text" placeholder="مثال: شاحن سريع" required />
+            </div>
+            <div>
+              <label for="stockQty">الكمية</label>
+              <input id="stockQty" type="number" min="0" value="1" required />
+            </div>
+            <div>
+              <label for="stockCost">سعر الشراء</label>
+              <input id="stockCost" type="number" step="0.01" min="0" placeholder="0.00" required />
+            </div>
+            <div>
+              <label for="stockPrice">سعر البيع</label>
+              <input id="stockPrice" type="number" step="0.01" min="0" placeholder="0.00" required />
+            </div>
+            <div style="grid-column: 1 / -1;" class="actions">
+              <button id="stockSubmitBtn" type="submit" style="margin:0; flex:1;">حفظ في المخزن</button>
+              <button id="cancelStockEditBtn" class="secondary hidden" type="button">إلغاء</button>
+            </div>
+          </form>
+
+          <div class="grid" style="margin-top:14px;">
+            <div class="stat"><div>عدد الأصناف</div><div class="num" id="stockItemsCount">0</div></div>
+            <div class="stat"><div>إجمالي تكلفة الشراء</div><div class="num" id="stockTotalCost">0.00</div></div>
+            <div class="stat"><div>إجمالي قيمة البيع</div><div class="num" id="stockTotalValue">0.00</div></div>
+          </div>
+
+          <h4 style="margin:18px 0 6px;">قائمة المنتجات في المخزن</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>المنتج</th>
+                  <th>الكمية</th>
+                  <th>سعر الشراء</th>
+                  <th>سعر البيع</th>
+                  <th>إجراء</th>
+                </tr>
+              </thead>
+              <tbody id="stockTableBody"></tbody>
             </table>
           </div>
         </div>
@@ -779,6 +831,7 @@
     const MAX_ATTEMPTS = 5;
     const LOCK_SECONDS = 60;
     let editingSaleIndex = null;
+    let editingStockIndex = null;
     let editingAccountIndex = null;
     let activeTxType = "expense";
     let cloudUid = null;
@@ -852,6 +905,45 @@
 
     function closeSettingsModal() {
       document.getElementById("settingsModal")?.classList.add("hidden");
+    }
+
+    function resetStockForm() {
+      editingStockIndex = null;
+      document.getElementById("stockForm").reset();
+      document.getElementById("stockQty").value = 1;
+      document.getElementById("stockFormTitle").textContent = "إضافة منتج إلى المخزن";
+      document.getElementById("stockSubmitBtn").textContent = "حفظ في المخزن";
+      document.getElementById("cancelStockEditBtn").classList.add("hidden");
+    }
+
+    function startEditStock(idx) {
+      const item = getStock()[idx];
+      if (!item) return;
+      editingStockIndex = idx;
+      switchTab("stock");
+      document.getElementById("stockName").value = item.name || "";
+      document.getElementById("stockQty").value = Number(item.qty || 0);
+      document.getElementById("stockCost").value = Number(item.cost || 0).toFixed(2);
+      document.getElementById("stockPrice").value = Number(item.price || 0).toFixed(2);
+      document.getElementById("stockFormTitle").textContent = "تعديل منتج في المخزن";
+      document.getElementById("stockSubmitBtn").textContent = "حفظ التعديل";
+      document.getElementById("cancelStockEditBtn").classList.remove("hidden");
+      document.getElementById("stockName").focus();
+    }
+
+    function deleteStockItem(idx) {
+      const stock = getStock();
+      const item = stock[idx];
+      if (!item) return;
+      const ok = confirm(
+        `تأكيد الحذف:\nهل أنت متأكد من حذف المنتج "${item.name}" (الكمية: ${Number(item.qty || 0)}) من المخزن؟`
+      );
+      if (!ok) return;
+      const nextStock = stock.filter((_, i) => i !== idx);
+      setStock(nextStock);
+      scheduleStockSync(nextStock);
+      if (editingStockIndex === idx) resetStockForm();
+      renderAll();
     }
 
     function getSavedAccountNames() {
@@ -1652,6 +1744,39 @@
 
       document.getElementById("accVaultBalance").textContent = accountsNet.toFixed(2);
 
+      // ملخص وجدول المخزن
+      const stockItemsCountEl = document.getElementById("stockItemsCount");
+      const stockTotalCostEl = document.getElementById("stockTotalCost");
+      const stockTotalValueEl = document.getElementById("stockTotalValue");
+      if (stockItemsCountEl) stockItemsCountEl.textContent = String(stock.length);
+      if (stockTotalCostEl) stockTotalCostEl.textContent = stockCost.toFixed(2);
+      if (stockTotalValueEl) stockTotalValueEl.textContent = stockValue.toFixed(2);
+
+      const stockTableBody = document.getElementById("stockTableBody");
+      if (stockTableBody) {
+        stockTableBody.innerHTML = stock.length
+          ? stock.map((item, idx) => `<tr>
+              <td><strong>${esc(item.name)}</strong></td>
+              <td>${Number(item.qty || 0)}</td>
+              <td>${Number(item.cost || 0).toFixed(2)}</td>
+              <td>${Number(item.price || 0).toFixed(2)}</td>
+              <td>
+                <div class="actions">
+                  <button class="edit" data-edit-stock="${idx}" type="button">تعديل</button>
+                  <button class="danger" data-del-stock="${idx}" type="button">حذف</button>
+                </div>
+              </td>
+            </tr>`).join("")
+          : `<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد منتجات في المخزن بعد.</td></tr>`;
+
+        stockTableBody.querySelectorAll("[data-edit-stock]").forEach((btn) =>
+          btn.addEventListener("click", () => startEditStock(Number(btn.dataset.editStock)))
+        );
+        stockTableBody.querySelectorAll("[data-del-stock]").forEach((btn) =>
+          btn.addEventListener("click", () => deleteStockItem(Number(btn.dataset.delStock)))
+        );
+      }
+
       // حساب أرصدة الحسابات (رصيد / داين / مديون) مع تعديل وحذف وإشعار
       const balancesMap = new Map();
       accounts.forEach((a) => {
@@ -1742,6 +1867,34 @@
       select.innerHTML = '<option value="">ابحث عن الصنف</option>' + stock.map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`).join("");
       if (prev && stock[Number(prev)]) select.value = prev;
     }
+
+    // أحداث نموذج المخزن
+    document.getElementById("cancelStockEditBtn")?.addEventListener("click", resetStockForm);
+
+    document.getElementById("stockForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("stockName").value.trim();
+      const qty = Math.max(0, Number(document.getElementById("stockQty").value || 0));
+      const cost = Number(document.getElementById("stockCost").value);
+      const price = Number(document.getElementById("stockPrice").value);
+      if (!name || Number.isNaN(cost) || cost < 0 || Number.isNaN(price) || price < 0) {
+        return alert("يرجى إدخال اسم المنتج والكمية وسعر الشراء وسعر البيع بشكل صحيح.");
+      }
+
+      const stock = getStock();
+      const itemObj = { name, qty, cost, price };
+
+      if (editingStockIndex !== null && stock[editingStockIndex]) {
+        stock[editingStockIndex] = itemObj;
+      } else {
+        stock.unshift(itemObj);
+      }
+
+      setStock(stock);
+      scheduleStockSync(stock);
+      resetStockForm();
+      renderAll();
+    });
 
     document.querySelectorAll("[data-tx-type]").forEach((btn) => {
       btn.addEventListener("click", () => setAccountTxType(btn.dataset.txType));
@@ -2048,6 +2201,7 @@
         if (Array.isArray(data.accounts)) setAccounts(data.accounts);
         applySystemName(getSystemName());
         resetSaleForm();
+        resetStockForm();
         resetAccountForm();
         renderAll();
         alert("تم استيراد النسخة الاحتياطية.");
