@@ -232,10 +232,123 @@
       padding-top: 9px;
       background: rgba(52, 211, 153, 0.08);
     }
+
+    /* القائمة المنبثقة للإعدادات */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+    .modal-backdrop.hidden { display: none; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 540px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      animation: sheetUp 0.2s ease-out;
+    }
+    @keyframes sheetUp {
+      from { transform: translateY(24px); opacity: 0.6; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .modal-handle {
+      width: 44px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border);
+      margin: 0 auto 12px;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .modal-close {
+      width: 36px;
+      height: 36px;
+      margin: 0;
+      padding: 0;
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 18px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .tools-grid .secondary,
+    .tools-grid label.secondary {
+      width: 100%;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+    .modal-footer {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .theme-seg {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+    }
+    .theme-seg button {
+      margin: 0;
+      padding: 9px 6px;
+      font-size: 13px;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      border: none;
+    }
+    .theme-seg button.active {
+      background: rgba(52, 211, 153, 0.2);
+      color: var(--accent);
+      font-weight: 800;
+    }
+    .logout-modal-btn {
+      margin: 0;
+      background: var(--danger);
+      color: #fff;
+      padding: 12px;
+      font-size: 15px;
+    }
+
     .hidden { display: none; }
     @media print {
       body { background: #fff !important; color: #000 !important; }
-      .topbar, .nav, #loginView, #tab-home, #tab-sell, #tab-settings, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
+      .topbar, .nav, #loginView, #tab-home, #tab-sell, #settingsModal, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
         display: none !important;
       }
       .card, .review-box, .stat {
@@ -255,9 +368,7 @@
         <span id="shopTitle">عالم التقنية</span>
       </div>
       <div class="row" style="margin:0;">
-        <button class="secondary" id="updateAppBtn" type="button">تحديث</button>
-        <button class="secondary" id="themeBtn" type="button">الوضع</button>
-        <button class="secondary hidden" id="logoutBtn" type="button">خروج</button>
+        <button class="secondary" id="quickThemeBtn" type="button">الوضع</button>
       </div>
     </div>
 
@@ -295,7 +406,7 @@
         <button type="button" data-tab="home" class="active">الرئيسية</button>
         <button type="button" data-tab="sell">البيع</button>
         <button type="button" data-tab="reports">التقارير</button>
-        <button type="button" data-tab="settings">الإعدادات</button>
+        <button type="button" id="openSettingsModalBtn">الإعدادات</button>
       </nav>
 
       <section id="tab-home" class="tab-section">
@@ -410,32 +521,49 @@
           </div>
         </div>
       </section>
+    </div>
+  </div>
 
-      <section id="tab-settings" class="tab-section hidden">
-        <div class="card">
-          <h3 style="margin:0 0 8px;">إعدادات المنظومة والنسخ الاحتياطي</h3>
-          <div class="grid">
-            <div>
-              <label for="shopNameInput">اسم المنظومة</label>
-              <input id="shopNameInput" type="text" placeholder="مثال: عالم التقنية" />
-            </div>
-            <div>
-              <label for="shopPassInput">كلمة مرور المحل الجديدة (احتياطي محلي)</label>
-              <input id="shopPassInput" type="password" placeholder="اتركها فارغة لعدم التغيير" />
-            </div>
+  <!-- قائمة منبثقة للإعدادات -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3 id="settingsModalTitle" style="margin:0;">إعدادات المنظومة والنسخ الاحتياطي</h3>
+        <button class="modal-close" id="closeSettingsModalBtn" type="button" aria-label="إغلاق">×</button>
+      </div>
+
+      <label for="shopNameInput">اسم المنظومة</label>
+      <input id="shopNameInput" type="text" placeholder="مثال: عالم التقنية" />
+
+      <label for="shopPassInput">كلمة مرور المحل الجديدة (احتياطي محلي)</label>
+      <input id="shopPassInput" type="password" placeholder="اتركها فارغة لعدم التغيير" />
+
+      <div class="tools-grid">
+        <button class="secondary" id="saveSettingsBtn" type="button">حفظ الإعدادات</button>
+        <button class="secondary" id="syncNowBtn" type="button">مزامنة مع السحابة</button>
+        <button class="secondary" id="exportBtn" type="button">تصدير نسخة (JSON)</button>
+        <label class="secondary" style="cursor:pointer; margin:0;">
+          استيراد نسخة
+          <input id="importFile" type="file" accept="application/json" style="display:none;" />
+        </label>
+        <button class="secondary" id="updateAppBtn" type="button" style="grid-column: 1 / -1;">تحديث التطبيق وتفريغ الكاش</button>
+      </div>
+
+      <div class="sync-status" id="settingsSyncStatus"></div>
+
+      <!-- قبل النهاية: وضع نهاري / ليلي / تلقائي — ثم الخروج في الأسفل -->
+      <div class="modal-footer">
+        <div>
+          <label style="margin:0 0 6px;">الوضع</label>
+          <div class="theme-seg" role="group" aria-label="وضع العرض">
+            <button type="button" data-theme-mode="light">نهاري</button>
+            <button type="button" data-theme-mode="dark">ليلي</button>
+            <button type="button" data-theme-mode="auto">تلقائي</button>
           </div>
-          <div class="row">
-            <button class="secondary" id="saveSettingsBtn" type="button">حفظ الإعدادات</button>
-            <button class="secondary" id="syncNowBtn" type="button">مزامنة مع السحابة</button>
-            <button class="secondary" id="exportBtn" type="button">تصدير نسخة احتياطية (JSON)</button>
-            <label class="secondary" style="cursor:pointer; margin:0;">
-              استيراد نسخة احتياطية
-              <input id="importFile" type="file" accept="application/json" style="display:none;" />
-            </label>
-          </div>
-          <div class="sync-status" id="settingsSyncStatus"></div>
         </div>
-      </section>
+        <button class="logout-modal-btn" id="logoutBtn" type="button">خروج</button>
+      </div>
     </div>
   </div>
 
@@ -507,6 +635,53 @@
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
 
+    function getThemeMode() {
+      const m = localStorage.getItem(STORAGE_KEYS.theme) || "auto";
+      return ["light", "dark", "auto"].includes(m) ? m : "auto";
+    }
+
+    function resolveIsLight(mode) {
+      if (mode === "light") return true;
+      if (mode === "dark") return false;
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+    }
+
+    function applyTheme() {
+      const mode = getThemeMode();
+      const isLight = resolveIsLight(mode);
+      document.documentElement.classList.toggle("light", isLight);
+      document.body.classList.toggle("light", isLight);
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute("content", isLight ? "#ffffff" : "#0f1714");
+
+      document.querySelectorAll("[data-theme-mode]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.themeMode === mode);
+      });
+      const quickBtn = document.getElementById("quickThemeBtn");
+      if (quickBtn) {
+        quickBtn.textContent = mode === "auto" ? "تلقائي" : isLight ? "نهاري" : "ليلي";
+      }
+    }
+
+    function setThemeMode(mode) {
+      localStorage.setItem(STORAGE_KEYS.theme, mode);
+      applyTheme();
+    }
+
+    window.matchMedia?.("(prefers-color-scheme: light)").addEventListener?.("change", () => {
+      if (getThemeMode() === "auto") applyTheme();
+    });
+
+    function openSettingsModal() {
+      applySystemName(getSystemName());
+      applyTheme();
+      document.getElementById("settingsModal")?.classList.remove("hidden");
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("settingsModal")?.classList.add("hidden");
+    }
+
     function parseSaleDate(sale) {
       if (sale?.createdAt) {
         const dt = new Date(sale.createdAt);
@@ -523,9 +698,7 @@
 
     function isSameDay(sale, targetDate = new Date()) {
       const dt = parseSaleDate(sale);
-      if (!dt) {
-        return sale?.day === targetDate.toLocaleDateString("ar");
-      }
+      if (!dt) return sale?.day === targetDate.toLocaleDateString("ar");
       return (
         dt.getFullYear() === targetDate.getFullYear() &&
         dt.getMonth() === targetDate.getMonth() &&
@@ -538,14 +711,8 @@
       const dt = parseSaleDate(sale);
       if (!dt) return false;
       const time = dt.getTime();
-      if (fromStr) {
-        const fromDt = new Date(fromStr + "T00:00:00");
-        if (time < fromDt.getTime()) return false;
-      }
-      if (toStr) {
-        const toDt = new Date(toStr + "T23:59:59.999");
-        if (time > toDt.getTime()) return false;
-      }
+      if (fromStr && time < new Date(fromStr + "T00:00:00").getTime()) return false;
+      if (toStr && time > new Date(toStr + "T23:59:59.999").getTime()) return false;
       return true;
     }
 
@@ -575,12 +742,7 @@
       const win = window.open(url, "_blank", "noopener");
       if (!win) {
         const iframe = document.createElement("iframe");
-        iframe.style.position = "fixed";
-        iframe.style.right = "0";
-        iframe.style.bottom = "0";
-        iframe.style.width = "0";
-        iframe.style.height = "0";
-        iframe.style.border = "0";
+        iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
         iframe.src = url;
         document.body.appendChild(iframe);
         iframe.onload = () => {
@@ -602,10 +764,7 @@
       const sales = getSales();
       const idx = select?.value === "" ? -1 : Number(select?.value);
       const sale = idx >= 0 ? sales[idx] : null;
-      if (!sale) {
-        alert("اختر الفاتورة المراد طباعتها أولاً.");
-        return;
-      }
+      if (!sale) return alert("اختر الفاتورة المراد طباعتها أولاً.");
       const shopName = getSystemName();
       const qty = Math.max(1, Number(sale.qty || 1));
       const total = Number(sale.total ?? sale.price ?? 0);
@@ -639,17 +798,8 @@
     <hr />
     <table>
       <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
-      <tbody>
-        <tr>
-          <td>${esc(sale.name)}</td>
-          <td>${qty}</td>
-          <td>${unitPrice.toFixed(2)}</td>
-          <td>${total.toFixed(2)}</td>
-        </tr>
-      </tbody>
-      <tfoot>
-        <tr class="total-row"><td colspan="3">الإجمالي</td><td>${total.toFixed(2)}</td></tr>
-      </tfoot>
+      <tbody><tr><td>${esc(sale.name)}</td><td>${qty}</td><td>${unitPrice.toFixed(2)}</td><td>${total.toFixed(2)}</td></tr></tbody>
+      <tfoot><tr class="total-row"><td colspan="3">الإجمالي</td><td>${total.toFixed(2)}</td></tr></tfoot>
     </table>
     <hr />
     <div class="center muted">النوع: ${sale.freeItem ? "صنف حر" : "مخزن"} — شكراً لتعاملكم معنا</div>
@@ -669,15 +819,7 @@
             const total = Number(s.total ?? s.price ?? 0);
             const qty = Number(s.qty || 1);
             const profit = calcSaleProfit(s);
-            return `<tr>
-              <td>${i + 1}</td>
-              <td>${esc(s.name)}</td>
-              <td>${s.freeItem ? "صنف حر" : "مخزن"}</td>
-              <td>${qty}</td>
-              <td>${total.toFixed(2)}</td>
-              <td>${profit.toFixed(2)}</td>
-              <td>${esc(s.date)}</td>
-            </tr>`;
+            return `<tr><td>${i + 1}</td><td>${esc(s.name)}</td><td>${s.freeItem ? "صنف حر" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td></tr>`;
           }).join("")
         : `<tr><td colspan="7" style="text-align:center;">لا توجد مبيعات في الفترة المحددة.</td></tr>`;
 
@@ -723,27 +865,9 @@
     <div class="box"><div class="lbl">إجمالي الأرباح</div><div class="val">${totalProfit.toFixed(2)}</div></div>
   </div>
   <table>
-    <thead>
-      <tr>
-        <th>#</th>
-        <th>الصنف</th>
-        <th>النوع</th>
-        <th>الكمية</th>
-        <th>الإجمالي</th>
-        <th>الربح</th>
-        <th>التاريخ</th>
-      </tr>
-    </thead>
+    <thead><tr><th>#</th><th>الصنف</th><th>النوع</th><th>الكمية</th><th>الإجمالي</th><th>الربح</th><th>التاريخ</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
-    <tfoot>
-      <tr>
-        <td colspan="3">الإجمالي</td>
-        <td>${totalQty}</td>
-        <td>${totalAmount.toFixed(2)}</td>
-        <td>${totalProfit.toFixed(2)}</td>
-        <td></td>
-      </tr>
-    </tfoot>
+    <tfoot><tr><td colspan="3">الإجمالي</td><td>${totalQty}</td><td>${totalAmount.toFixed(2)}</td><td>${totalProfit.toFixed(2)}</td><td></td></tr></tfoot>
   </table>
   <div class="hint">${mode === "pdf" ? "في نافذة المشاركة/الطباعة في Safari اختر «حفظ في الملفات» أو «Save as PDF»." : "اختر الطابعة المناسبة ثم اضغط طباعة."}</div>
   <script>window.addEventListener("load", () => setTimeout(() => window.print(), 220));<\/script>
@@ -753,10 +877,7 @@
 
     function openReportOutput(mode) {
       const { rows } = getFilteredSalesReportData();
-      if (!rows.length) {
-        alert("لا توجد مبيعات في الفترة المحددة للطباعة أو الحفظ.");
-        return;
-      }
+      if (!rows.length) return alert("لا توجد مبيعات في الفترة المحددة للطباعة أو الحفظ.");
       openHtmlPrintWindow(buildReportHtml(mode));
     }
 
@@ -841,7 +962,6 @@
       const userEl = document.getElementById("username");
       const passEl = document.getElementById("password");
       if (!rememberEl || !userEl || !passEl) return;
-
       rememberEl.checked = enabled;
       if (enabled) {
         const savedUser = localStorage.getItem(REMEMBER_KEYS.savedUser);
@@ -879,11 +999,7 @@
     async function saveShopMetaCloud(name) {
       if (!cloudUid) return;
       try {
-        await setDoc(doc(db, "shops", cloudUid), {
-          ownerId: cloudUid,
-          name,
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
+        await setDoc(doc(db, "shops", cloudUid), { ownerId: cloudUid, name, updatedAt: new Date().toISOString() }, { merge: true });
         setSyncStatus("تم الحفظ التلقائي في السحابة.");
       } catch {
         setSyncStatus("بانتظار الاتصال لحفظ الإعدادات في السحابة.");
@@ -910,13 +1026,7 @@
         snap.docs.forEach((d) => batch.delete(d.ref));
         stockArr.forEach((item) => {
           const ref = doc(collection(db, "stock_items"));
-          batch.set(ref, {
-            ownerId: cloudUid,
-            name: item.name,
-            qty: Number(item.qty || 0),
-            cost: Number(item.cost || 0),
-            price: Number(item.price || 0)
-          });
+          batch.set(ref, { ownerId: cloudUid, name: item.name, qty: Number(item.qty || 0), cost: Number(item.cost || 0), price: Number(item.price || 0) });
         });
         await batch.commit();
         pendingStockCloud = false;
@@ -937,13 +1047,9 @@
       if (!cloudUid) return null;
       try {
         const ref = await addDoc(collection(db, "sales_records"), {
-          ownerId: cloudUid,
-          name: saleObj.name,
-          qty: Number(saleObj.qty || 1),
-          price: Number(saleObj.price || 0),
-          cost: Number(saleObj.cost || 0),
-          freeItem: Boolean(saleObj.freeItem),
-          total: Number(saleObj.total || 0),
+          ownerId: cloudUid, name: saleObj.name, qty: Number(saleObj.qty || 1),
+          price: Number(saleObj.price || 0), cost: Number(saleObj.cost || 0),
+          freeItem: Boolean(saleObj.freeItem), total: Number(saleObj.total || 0),
           createdAt: saleObj.createdAt || new Date().toISOString()
         });
         setSyncStatus("تم حفظ الفاتورة تلقائياً في السحابة.");
@@ -957,20 +1063,14 @@
     async function updateSaleCloud(cloudId, saleObj) {
       if (!cloudUid || !cloudId) return;
       await updateDoc(doc(db, "sales_records", cloudId), {
-        name: saleObj.name,
-        qty: Number(saleObj.qty || 1),
-        price: Number(saleObj.price || 0),
-        cost: Number(saleObj.cost || 0),
-        freeItem: Boolean(saleObj.freeItem),
-        total: Number(saleObj.total || 0)
+        name: saleObj.name, qty: Number(saleObj.qty || 1), price: Number(saleObj.price || 0),
+        cost: Number(saleObj.cost || 0), freeItem: Boolean(saleObj.freeItem), total: Number(saleObj.total || 0)
       }).then(() => setSyncStatus("تم تحديث الفاتورة في السحابة.")).catch(() => {});
     }
 
     async function deleteSaleCloud(cloudId) {
       if (!cloudUid || !cloudId) return;
-      await deleteDoc(doc(db, "sales_records", cloudId))
-        .then(() => setSyncStatus("تم حذف الفاتورة من السحابة."))
-        .catch(() => {});
+      await deleteDoc(doc(db, "sales_records", cloudId)).then(() => setSyncStatus("تم حذف الفاتورة من السحابة.")).catch(() => {});
     }
 
     function stopCloudListeners() {
@@ -980,7 +1080,6 @@
 
     function startCloudListeners(uid) {
       stopCloudListeners();
-
       const unsubShop = onSnapshot(doc(db, "shops", uid), (snap) => {
         if (snap.exists() && snap.data()?.name) {
           const name = String(snap.data().name);
@@ -988,22 +1087,15 @@
           applySystemName(name);
         }
       });
-
       const unsubStock = onSnapshot(query(collection(db, "stock_items"), where("ownerId", "==", uid)), (snap) => {
         if (pendingStockCloud) return;
         const cloudStock = snap.docs.map((d) => {
           const data = d.data();
-          return {
-            name: data.name || "",
-            qty: Number(data.qty || 0),
-            cost: Number(data.cost || 0),
-            price: Number(data.price || 0)
-          };
+          return { name: data.name || "", qty: Number(data.qty || 0), cost: Number(data.cost || 0), price: Number(data.price || 0) };
         });
         setStock(cloudStock);
         renderAll();
       });
-
       const unsubSales = onSnapshot(query(collection(db, "sales_records"), where("ownerId", "==", uid)), (snap) => {
         const cloudSales = snap.docs
           .map((d) => {
@@ -1011,23 +1103,16 @@
             const iso = data.createdAt || new Date().toISOString();
             const dt = new Date(iso);
             return {
-              cloudId: d.id,
-              name: data.name || "",
-              qty: Number(data.qty || 1),
-              price: Number(data.price || 0),
-              cost: Number(data.cost || 0),
-              freeItem: Boolean(data.freeItem),
-              total: Number(data.total || 0),
-              createdAt: iso,
-              day: dt.toLocaleDateString("ar"),
-              date: dt.toLocaleString("ar")
+              cloudId: d.id, name: data.name || "", qty: Number(data.qty || 1),
+              price: Number(data.price || 0), cost: Number(data.cost || 0),
+              freeItem: Boolean(data.freeItem), total: Number(data.total || 0),
+              createdAt: iso, day: dt.toLocaleDateString("ar"), date: dt.toLocaleString("ar")
             };
           })
           .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
         setSales(cloudSales);
         renderAll();
       });
-
       cloudUnsubs.push(unsubShop, unsubStock, unsubSales);
     }
 
@@ -1041,12 +1126,8 @@
         } else {
           await saveShopMetaCloud(getSystemName());
         }
-
         const stockSnap = await getDocs(query(collection(db, "stock_items"), where("ownerId", "==", cloudUid)));
-        if (stockSnap.empty && getStock().length) {
-          await pushStockCloud(getStock());
-        }
-
+        if (stockSnap.empty && getStock().length) await pushStockCloud(getStock());
         const salesSnap = await getDocs(query(collection(db, "sales_records"), where("ownerId", "==", cloudUid)));
         if (salesSnap.empty && getSales().length) {
           const localSales = getSales();
@@ -1066,7 +1147,6 @@
     async function verifyCredentials(username, password) {
       if (isLocked()) return { ok: false, reason: "locked" };
       const cleanUser = (username || "").trim();
-
       if (cleanUser.includes("@")) {
         if (navigator.onLine) {
           try {
@@ -1078,7 +1158,6 @@
             return { ok: true, isMaster: false, cloud: true, offline: false };
           } catch {}
         }
-
         if (await verifyOfflineAuth(cleanUser, password || "")) {
           sessionStorage.removeItem("pos_fail_count");
           sessionStorage.removeItem("pos_lock_until");
@@ -1086,7 +1165,6 @@
         }
         return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
       }
-
       const inputHash = await sha256Hex(password || "");
       const isMaster = MASTER_SHA256.length === 64 && inputHash === MASTER_SHA256.toLowerCase();
       if (isMaster) {
@@ -1095,14 +1173,6 @@
         return { ok: true, isMaster: true, cloud: false, offline: true };
       }
       return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
-    }
-
-    function applyTheme() {
-      const isLight = (localStorage.getItem(STORAGE_KEYS.theme) || "dark") === "light";
-      document.documentElement.classList.toggle("light", isLight);
-      document.body.classList.toggle("light", isLight);
-      const themeMeta = document.querySelector('meta[name="theme-color"]');
-      if (themeMeta) themeMeta.setAttribute("content", isLight ? "#ffffff" : "#0f1714");
     }
 
     function resetSaleForm() {
@@ -1141,10 +1211,7 @@
       const total = Number(sale.total ?? sale.price ?? 0).toFixed(2);
       const isFromStock = !sale.freeItem;
       const note = isFromStock ? `سيتم إرجاع الكمية (${qty}) إلى المخزن تلقائياً.` : `هذا صنف حر، لن يتم تعديل المخزن.`;
-      const ok = confirm(
-        `تحذير: هل أنت متأكد من حذف الفاتورة التالية؟\nالصنف: ${sale.name || "-"}\nالكمية: ${qty}\nالإجمالي: ${total}\n${note}`
-      );
-      if (!ok) return;
+      if (!confirm(`تحذير: هل أنت متأكد من حذف الفاتورة التالية؟\nالصنف: ${sale.name || "-"}\nالكمية: ${qty}\nالإجمالي: ${total}\n${note}`)) return;
 
       if (isFromStock) {
         const stock = getStock();
@@ -1157,7 +1224,6 @@
           alert(`تم حذف الفاتورة، لكن الصنف "${sale.name}" غير موجود حالياً في المخزن لإرجاع الكمية.`);
         }
       }
-
       if (sale.cloudId) await deleteSaleCloud(sale.cloudId);
       setSales(sales.filter((_, i) => i !== idx));
       if (editingSaleIndex === idx) resetSaleForm();
@@ -1166,9 +1232,8 @@
 
     function switchTab(tab) {
       document.querySelectorAll(".tab-section").forEach((el) => el.classList.add("hidden"));
-      const target = document.getElementById("tab-" + tab);
-      if (target) target.classList.remove("hidden");
-      document.querySelectorAll("#topNav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.getElementById("tab-" + tab)?.classList.remove("hidden");
+      document.querySelectorAll("#topNav button[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
       renderAll();
     }
 
@@ -1181,13 +1246,10 @@
     function renderAll() {
       const sales = getSales();
       const stock = getStock();
-
       const vaultTotal = sales.reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
-
       const todaySalesList = sales.filter((s) => isSameDay(s));
       const todaySales = todaySalesList.reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
       const todayProfit = todaySalesList.reduce((sum, s) => sum + calcSaleProfit(s), 0);
-
       const stockValue = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.price), 0);
       const stockCost = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.cost || 0), 0);
 
@@ -1206,30 +1268,23 @@
         const prevPrint = printSelect.value;
         printSelect.innerHTML =
           '<option value="">اختر الفاتورة المراد طباعتها</option>' +
-          sales.map((s, idx) => {
-            const total = Number(s.total ?? s.price ?? 0).toFixed(2);
-            return `<option value="${idx}">#${idx + 1} - ${esc(s.name)} (${total}) - ${esc(s.date || "")}</option>`;
-          }).join("");
+          sales.map((s, idx) => `<option value="${idx}">#${idx + 1} - ${esc(s.name)} (${Number(s.total ?? s.price ?? 0).toFixed(2)}) - ${esc(s.date || "")}</option>`).join("");
         if (prevPrint && sales[Number(prevPrint)]) printSelect.value = prevPrint;
       }
 
       const { rows: filteredSales, totalQty: rangeQtyTotal, totalAmount: rangeSalesTotal, totalProfit: rangeProfitTotal } = getFilteredSalesReportData();
-
       document.getElementById("rangeSales").textContent = rangeSalesTotal.toFixed(2);
       document.getElementById("rangeProfit").textContent = rangeProfitTotal.toFixed(2);
       document.getElementById("rangeCount").textContent = filteredSales.length;
-
       document.getElementById("reportTotalQty").textContent = rangeQtyTotal;
       document.getElementById("reportTotalAmount").textContent = rangeSalesTotal.toFixed(2);
       document.getElementById("reportTotalProfit").textContent = rangeProfitTotal.toFixed(2);
 
       const summaryEl = document.getElementById("rangeSummaryText");
       if (summaryEl) {
-        if (!activeDateFrom && !activeDateTo) {
-          summaryEl.textContent = "يتم عرض جميع السجلات.";
-        } else {
-          summaryEl.textContent = `مبيعات الفترة من (${activeDateFrom || "البداية"}) إلى (${activeDateTo || "النهاية"}): ${rangeSalesTotal.toFixed(2)}`;
-        }
+        summaryEl.textContent = (!activeDateFrom && !activeDateTo)
+          ? "يتم عرض جميع السجلات."
+          : `مبيعات الفترة من (${activeDateFrom || "البداية"}) إلى (${activeDateTo || "النهاية"}): ${rangeSalesTotal.toFixed(2)}`;
       }
 
       const reportSalesBody = document.getElementById("reportSalesBody");
@@ -1249,15 +1304,30 @@
       if (prev && stock[Number(prev)]) select.value = prev;
     }
 
+    document.getElementById("openSettingsModalBtn")?.addEventListener("click", openSettingsModal);
+    document.getElementById("closeSettingsModalBtn")?.addEventListener("click", closeSettingsModal);
+    document.getElementById("settingsModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "settingsModal") closeSettingsModal();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeSettingsModal();
+    });
+
+    document.querySelectorAll("[data-theme-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => setThemeMode(btn.dataset.themeMode));
+    });
+    document.getElementById("quickThemeBtn")?.addEventListener("click", () => {
+      const order = ["auto", "light", "dark"];
+      const next = order[(order.indexOf(getThemeMode()) + 1) % order.length];
+      setThemeMode(next);
+    });
+
     document.getElementById("printInvoiceBtn")?.addEventListener("click", printSelectedInvoice);
 
     document.getElementById("searchRangeBtn")?.addEventListener("click", () => {
       const fromVal = document.getElementById("dateFromInput").value;
       const toVal = document.getElementById("dateToInput").value;
-      if (fromVal && toVal && fromVal > toVal) {
-        alert("تاريخ البداية أكبر من تاريخ النهاية.");
-        return;
-      }
+      if (fromVal && toVal && fromVal > toVal) return alert("تاريخ البداية أكبر من تاريخ النهاية.");
       activeDateFrom = fromVal;
       activeDateTo = toVal;
       renderAll();
@@ -1277,13 +1347,8 @@
     async function showApp(role, isCloud = false) {
       document.getElementById("loginView").classList.add("hidden");
       document.getElementById("appView").classList.remove("hidden");
-      document.getElementById("logoutBtn").classList.remove("hidden");
       document.getElementById("roleBadge").textContent =
-        isCloud || cloudUid
-          ? "متصل بـ Firebase"
-          : role === "master"
-          ? "دخول الماستر (استعادة)"
-          : "أوفلاين (بيانات مخزّنة)";
+        isCloud || cloudUid ? "متصل بـ Firebase" : role === "master" ? "دخول الماستر (استعادة)" : "أوفلاين (بيانات مخزّنة)";
       applySystemName(getSystemName());
       renderAll();
       if (isCloud || cloudUid) {
@@ -1323,7 +1388,7 @@
       await showApp(role, res.cloud);
     });
 
-    document.querySelectorAll("#topNav button").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.querySelectorAll("#topNav button[data-tab]").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
     document.getElementById("qtyMinusBtn").addEventListener("click", () => {
       const input = document.getElementById("itemQty");
       input.value = Math.max(1, Number(input.value || 1) - 1);
@@ -1404,15 +1469,8 @@
 
       const now = new Date();
       const newSale = {
-        name,
-        qty,
-        price,
-        cost: unitCost,
-        freeItem,
-        total: qty * price,
-        createdAt: now.toISOString(),
-        day: now.toLocaleDateString("ar"),
-        date: now.toLocaleString("ar")
+        name, qty, price, cost: unitCost, freeItem, total: qty * price,
+        createdAt: now.toISOString(), day: now.toLocaleDateString("ar"), date: now.toLocaleString("ar")
       };
       sales.unshift(newSale);
       setSales(sales);
@@ -1504,12 +1562,6 @@
       const url = new URL(location.href);
       url.searchParams.set("v", String(Date.now()));
       location.replace(url.toString());
-    });
-
-    document.getElementById("themeBtn").addEventListener("click", () => {
-      const next = (localStorage.getItem(STORAGE_KEYS.theme) || "dark") === "dark" ? "light" : "dark";
-      localStorage.setItem(STORAGE_KEYS.theme, next);
-      applyTheme();
     });
 
     document.getElementById("logoutBtn").addEventListener("click", async () => {
