@@ -64,7 +64,7 @@
       padding:
         max(12px, env(safe-area-inset-top))
         max(12px, env(safe-area-inset-right))
-        calc(96px + env(safe-area-inset-bottom))
+        calc(64px + env(safe-area-inset-bottom))
         max(12px, env(safe-area-inset-left));
     }
     .topbar {
@@ -335,113 +335,65 @@
       border-bottom: none; padding-top: 9px; background: rgba(52, 211, 153, 0.08);
     }
 
-    /* شريط التنقل السفلي بنمط iOS (Home Indicator + Dock) */
+    /* شريط التمرير الأفقي السفلي (بدون أزرار تبويب مكررة) */
     .ios-bottom-dock {
       position: fixed;
       left: 0;
       right: 0;
       bottom: 0;
       z-index: 800;
-      background: color-mix(in srgb, var(--card) 92%, transparent);
+      background: color-mix(in srgb, var(--card) 94%, transparent);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
-      padding: 6px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-    }
-    .ios-dock-inner {
-      max-width: 640px;
-      margin: 0 auto;
+      padding: 6px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     }
     .ios-touch-handle-wrap {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 2px 0 6px;
-      touch-action: pan-x;
+      gap: 5px;
+      min-height: 36px;
+      touch-action: none;
       cursor: grab;
       user-select: none;
     }
     .ios-touch-handle {
-      width: 56px;
+      width: 96px;
       height: 5px;
       border-radius: 999px;
       background: var(--muted);
-      opacity: 0.7;
-      transition: transform 0.15s ease, width 0.15s ease, background 0.15s ease;
+      opacity: 0.75;
+      transition: width 0.15s ease, background 0.15s ease;
     }
     .ios-touch-handle-wrap.dragging .ios-touch-handle {
-      width: 82px;
+      width: 128px;
       background: var(--accent);
       opacity: 1;
     }
-    .ios-dock-tabs {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 4px;
-    }
-    .ios-dock-btn {
-      margin: 0;
-      padding: 7px 4px;
-      border-radius: 11px;
-      background: transparent;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 700;
-      border: none;
-    }
-    .ios-dock-btn.active {
-      background: rgba(52, 211, 153, 0.18);
-      color: var(--accent);
-    }
-
-    /* مبدّل التبويبات السريع (مثل مبدّل التطبيقات في iPhone) */
-    .switcher-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 920;
-      background: rgba(0, 0, 0, 0.62);
-      backdrop-filter: blur(8px);
+    .ios-dots {
       display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 12px max(12px, env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-    }
-    .switcher-backdrop.hidden { display: none; }
-    .switcher-sheet {
-      width: 100%;
-      max-width: 680px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 14px;
-    }
-    .switcher-strip {
-      display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      padding: 6px 2px 10px;
-      -webkit-overflow-scrolling: touch;
-    }
-    .switcher-card {
-      flex: 0 0 138px;
-      margin: 0;
-      padding: 14px 12px;
-      border-radius: 16px;
-      background: var(--bg);
-      border: 1.5px solid var(--border);
-      color: var(--text);
-      text-align: right;
-      display: flex;
-      flex-direction: column;
+      align-items: center;
       gap: 6px;
     }
-    .switcher-card.active {
-      border-color: var(--accent);
-      background: rgba(52, 211, 153, 0.12);
+    .ios-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border);
+      transition: width 0.18s ease, background 0.18s ease;
     }
-    .switcher-card strong { font-size: 0.95rem; color: var(--accent); }
-    .switcher-card span { font-size: 0.78rem; color: var(--muted); }
+    .ios-dot.active {
+      width: 18px;
+      background: var(--accent);
+    }
+    .ios-handle-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+      line-height: 1;
+    }
 
     /* القائمة المنبثقة للإعدادات */
     .modal-backdrop {
@@ -496,7 +448,7 @@
     .hidden { display: none; }
     @media print {
       body { background: #fff !important; color: #000 !important; }
-      .topbar, .nav, .ios-bottom-dock, .switcher-backdrop, #loginView, #tab-home, #tab-sell, #tab-stock, #tab-accounts, #settingsModal, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
+      .topbar, .nav, .ios-bottom-dock, #loginView, #tab-home, #tab-sell, #tab-stock, #tab-accounts, #settingsModal, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
         display: none !important;
       }
       .card, .review-box, .stat { background: #fff !important; color: #000 !important; border-color: #d1d5db !important; box-shadow: none !important; }
@@ -835,33 +787,20 @@
         </div>
       </section>
 
-      <!-- شريط لمس سفلي بنمط التنقل في iPhone -->
+      <!-- شريط التمرير الأفقي السفلي بين الرئيسية والحسابات -->
       <div class="ios-bottom-dock" id="iosBottomDock">
-        <div class="ios-dock-inner">
-          <div class="ios-touch-handle-wrap" id="iosTouchHandle" title="اسحب للتبديل بين التبويبات أو انقر لفتح المبدّل">
-            <div class="ios-touch-handle"></div>
+        <div class="ios-touch-handle-wrap" id="iosTouchHandle" role="slider" tabindex="0" aria-label="اسحب أفقياً للتنقل بين الرئيسية والحسابات">
+          <div class="ios-touch-handle"></div>
+          <div class="ios-dots" id="iosDots">
+            <span class="ios-dot active" data-dot="home"></span>
+            <span class="ios-dot" data-dot="sell"></span>
+            <span class="ios-dot" data-dot="reports"></span>
+            <span class="ios-dot" data-dot="stock"></span>
+            <span class="ios-dot" data-dot="accounts"></span>
           </div>
-          <div class="ios-dock-tabs">
-            <button type="button" class="ios-dock-btn active" data-tab="home">الرئيسية</button>
-            <button type="button" class="ios-dock-btn" data-tab="sell">البيع</button>
-            <button type="button" class="ios-dock-btn" data-tab="reports">التقارير</button>
-            <button type="button" class="ios-dock-btn" data-tab="stock">المخزن</button>
-            <button type="button" class="ios-dock-btn" data-tab="accounts">الحسابات</button>
-          </div>
+          <span class="ios-handle-label" id="iosHandleTabLabel">الرئيسية</span>
         </div>
       </div>
-    </div>
-  </div>
-
-  <!-- مبدّل التبويبات السريع -->
-  <div class="switcher-backdrop hidden" id="tabSwitcherModal" role="dialog" aria-modal="true" aria-label="مبدّل التبويبات">
-    <div class="switcher-sheet">
-      <div class="modal-handle"></div>
-      <div class="modal-header">
-        <h4 style="margin:0;">التنقل السريع بين التبويبات</h4>
-        <button class="modal-close" id="closeSwitcherBtn" type="button" aria-label="إغلاق">×</button>
-      </div>
-      <div class="switcher-strip" id="switcherStrip"></div>
     </div>
   </div>
 
@@ -931,11 +870,11 @@
     enableIndexedDbPersistence(db).catch(() => {});
 
     const TAB_ORDER = [
-      { id: "home", label: "الرئيسية", desc: "ملخص اليوم والخزينة" },
-      { id: "sell", label: "البيع", desc: "تسجيل الفواتير والطباعة" },
-      { id: "reports", label: "التقارير", desc: "المبيعات والأرباح والفترات" },
-      { id: "stock", label: "المخزن", desc: "الأصناف والمتوسط الحسابي" },
-      { id: "accounts", label: "الحسابات", desc: "الصرف والقبض والأرصدة" }
+      { id: "home", label: "الرئيسية" },
+      { id: "sell", label: "البيع" },
+      { id: "reports", label: "التقارير" },
+      { id: "stock", label: "المخزن" },
+      { id: "accounts", label: "الحسابات" }
     ];
 
     const MASTER_SHA256 = "249958f3ea0ed2dad6131e16f577790df8c201e4a649396c49145ca1599a89f6";
@@ -943,7 +882,6 @@
     const MAX_ATTEMPTS = 5;
     const LOCK_SECONDS = 60;
     let activeTabId = "home";
-    let editingSaleIndex = null;
     let editingStockIndex = null;
     let editingAccountIndex = null;
     let activeTxType = "expense";
@@ -1013,26 +951,13 @@
       document.getElementById("settingsModal")?.classList.add("hidden");
     }
 
-    function openSwitcherModal() {
-      const strip = document.getElementById("switcherStrip");
-      if (strip) {
-        strip.innerHTML = TAB_ORDER.map((t) =>
-          `<button type="button" class="switcher-card ${t.id === activeTabId ? "active" : ""}" data-switch-tab="${t.id}">
-            <strong>${esc(t.label)}</strong>
-            <span>${esc(t.desc)}</span>
-          </button>`
-        ).join("");
-        strip.querySelectorAll("[data-switch-tab]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            switchTab(btn.dataset.switchTab);
-            closeSwitcherModal();
-          });
-        });
-      }
-      document.getElementById("tabSwitcherModal")?.classList.remove("hidden");
-    }
-    function closeSwitcherModal() {
-      document.getElementById("tabSwitcherModal")?.classList.add("hidden");
+    function syncDockUI() {
+      const current = TAB_ORDER.find((t) => t.id === activeTabId);
+      const lbl = document.getElementById("iosHandleTabLabel");
+      if (lbl && current) lbl.textContent = current.label;
+      document.querySelectorAll("#iosDots .ios-dot").forEach((dot) => {
+        dot.classList.toggle("active", dot.dataset.dot === activeTabId);
+      });
     }
 
     function switchTab(tab) {
@@ -1041,11 +966,10 @@
       document.querySelectorAll(".tab-section").forEach((el) => el.classList.add("hidden"));
       document.getElementById("tab-" + tab)?.classList.remove("hidden");
       document.querySelectorAll("#topNav button[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-      document.querySelectorAll(".ios-dock-btn[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      syncDockUI();
       renderAll();
     }
 
-    // ربط البطاقات القابلة للنقر
     document.querySelectorAll("[data-jump-tab]").forEach((card) => {
       const go = () => switchTab(card.dataset.jumpTab);
       card.addEventListener("click", go);
@@ -1057,46 +981,43 @@
       });
     });
 
-    // ربط أزرار الدوك السفلي
-    document.querySelectorAll(".ios-dock-btn[data-tab]").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    // التمرير الأفقي السفلي بين الرئيسية والحسابات
+    const handleWrap = document.getElementById("iosTouchHandle");
+    let activePointerId = null;
+    let dragStartX = 0;
+
+    handleWrap?.addEventListener("pointerdown", (e) => {
+      activePointerId = e.pointerId;
+      dragStartX = e.clientX;
+      handleWrap.setPointerCapture?.(activePointerId);
+      handleWrap.classList.add("dragging");
     });
 
-    // لمس وسحب المقبض السفلي مثل التنقل في iPhone
-    const handleWrap = document.getElementById("iosTouchHandle");
-    let dragStartX = 0;
-    let dragMoved = false;
-    handleWrap?.addEventListener("touchstart", (e) => {
-      dragStartX = e.touches[0].clientX;
-      dragMoved = false;
-      handleWrap.classList.add("dragging");
-    }, { passive: true });
-    handleWrap?.addEventListener("touchmove", (e) => {
-      const dx = e.touches[0].clientX - dragStartX;
-      if (Math.abs(dx) > 48 && !dragMoved) {
-        dragMoved = true;
+    handleWrap?.addEventListener("pointermove", (e) => {
+      if (activePointerId !== e.pointerId) return;
+      const dx = e.clientX - dragStartX;
+      if (Math.abs(dx) >= 45) {
         const idx = TAB_ORDER.findIndex((t) => t.id === activeTabId);
         const nextIdx = dx < 0
           ? Math.min(TAB_ORDER.length - 1, idx + 1)
           : Math.max(0, idx - 1);
-        if (nextIdx !== idx) switchTab(TAB_ORDER[nextIdx].id);
+        if (nextIdx !== idx) {
+          switchTab(TAB_ORDER[nextIdx].id);
+          dragStartX = e.clientX;
+        }
       }
-    }, { passive: true });
-    handleWrap?.addEventListener("touchend", () => {
+    });
+
+    function endHandleDrag(e) {
+      if (activePointerId !== e.pointerId) return;
+      handleWrap.releasePointerCapture?.(activePointerId);
+      activePointerId = null;
       handleWrap.classList.remove("dragging");
-      if (!dragMoved) openSwitcherModal();
-    });
-    handleWrap?.addEventListener("click", () => {
-      if (!dragMoved) openSwitcherModal();
-      dragMoved = false;
-    });
+    }
 
-    document.getElementById("closeSwitcherBtn")?.addEventListener("click", closeSwitcherModal);
-    document.getElementById("tabSwitcherModal")?.addEventListener("click", (e) => {
-      if (e.target.id === "tabSwitcherModal") closeSwitcherModal();
-    });
+    handleWrap?.addEventListener("pointerup", endHandleDrag);
+    handleWrap?.addEventListener("pointercancel", endHandleDrag);
 
-    // بقية الدوال الأساسية (المخزن، المتوسط الحسابي، المبيعات، الحسابات، Firebase)
     function updateSaleStockAvailCard() {
       const select = document.getElementById("saleStockSelect");
       const valEl = document.getElementById("saleStockAvailVal");
@@ -1303,13 +1224,6 @@
         return ref.id;
       } catch { return null; }
     }
-    async function updateSaleCloud(cloudId, saleObj) {
-      if (!cloudUid || !cloudId) return;
-      await updateDoc(doc(db, "sales_records", cloudId), {
-        name: saleObj.name, qty: Number(saleObj.qty || 1), price: Number(saleObj.price || 0),
-        cost: Number(saleObj.cost || 0), freeItem: Boolean(saleObj.freeItem), total: Number(saleObj.total || 0)
-      }).catch(() => {});
-    }
     async function deleteSaleCloud(cloudId) {
       if (!cloudUid || !cloudId) return;
       await deleteDoc(doc(db, "sales_records", cloudId)).catch(() => {});
@@ -1324,16 +1238,6 @@
         });
         return ref.id;
       } catch { return null; }
-    }
-    async function updateAccountCloud(cloudId, entry) {
-      if (!cloudUid || !cloudId) return;
-      await updateDoc(doc(db, "account_entries", cloudId), {
-        type: entry.type, accountName: entry.accountName, clause: entry.clause, amount: Number(entry.amount || 0), note: entry.note || ""
-      }).catch(() => {});
-    }
-    async function deleteAccountCloud(cloudId) {
-      if (!cloudUid || !cloudId) return;
-      await deleteDoc(doc(db, "account_entries", cloudId)).catch(() => {});
     }
 
     function stopCloudListeners() { cloudUnsubs.forEach((fn) => fn()); cloudUnsubs = []; }
@@ -1706,7 +1610,7 @@
     document.getElementById("openSettingsModalBtn")?.addEventListener("click", openSettingsModal);
     document.getElementById("closeSettingsModalBtn")?.addEventListener("click", closeSettingsModal);
     document.getElementById("settingsModal")?.addEventListener("click", (e) => { if (e.target.id === "settingsModal") closeSettingsModal(); });
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeSettingsModal(); closeSwitcherModal(); } });
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSettingsModal(); });
     document.querySelectorAll("[data-theme-mode]").forEach((btn) => btn.addEventListener("click", () => setThemeMode(btn.dataset.themeMode)));
 
     document.getElementById("searchRangeBtn")?.addEventListener("click", () => {
@@ -1786,6 +1690,7 @@
       document.getElementById("appView").classList.remove("hidden");
       document.getElementById("roleBadge").textContent = isCloud || cloudUid ? "متصل بـ Firebase" : role === "master" ? "دخول الماستر" : "أوفلاين";
       applySystemName(getSystemName());
+      syncDockUI();
       renderAll();
       if (isCloud || cloudUid) await syncFromCloud();
     }
@@ -1799,6 +1704,7 @@
     applySystemName(getSystemName());
     loadRememberedCredentials();
     updateSaleStockAvailCard();
+    syncDockUI();
     const activeRole = sessionStorage.getItem(STORAGE_KEYS.auth);
     if (activeRole) showApp(activeRole, activeRole === "cloud");
   </script>
