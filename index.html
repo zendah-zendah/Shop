@@ -64,7 +64,7 @@
       padding:
         max(12px, env(safe-area-inset-top))
         max(12px, env(safe-area-inset-right))
-        max(16px, env(safe-area-inset-bottom))
+        calc(96px + env(safe-area-inset-bottom))
         max(12px, env(safe-area-inset-left));
     }
     .topbar {
@@ -137,6 +137,15 @@
       padding: 16px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
     }
+    .welcome-banner {
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .welcome-banner .title { font-weight: 800; color: var(--accent); font-size: 0.98rem; }
+    .welcome-banner .sub { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
     .login-card { max-width: 420px; margin: 32px auto 0; }
     label { display: block; margin: 10px 0 6px; font-size: 0.9rem; color: var(--muted); }
     input, select, button {
@@ -206,7 +215,22 @@
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; background: rgba(52, 211, 153, 0.15); color: var(--accent); margin-bottom: 10px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 10px; }
     .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
-    .stat .num { font-size: 1.35rem; font-weight: 800; margin-top: 6px; color: var(--accent); }
+    .stat.clickable-card {
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .stat.clickable-card:hover,
+    .stat.clickable-card:active {
+      transform: scale(0.99);
+      border-color: var(--accent);
+      box-shadow: 0 4px 14px rgba(52, 211, 153, 0.14);
+    }
+    .stat .num { font-size: 1.35rem; font-weight: 800; margin-top: 6px; color: var(--accent); text-align: left; }
+    .stat .card-hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
     .stock-avail-card {
       margin-top: 8px;
       background: var(--bg);
@@ -225,7 +249,6 @@
     .stock-avail-card .val.out { color: var(--danger); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 
-    /* أزرار صرف / قبض في الحسابات */
     .tx-type-seg {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -266,7 +289,6 @@
     .status-creditor { color: #dc2626; font-weight: 800; }
     .status-zero { color: var(--muted); font-weight: 700; }
 
-    /* قائمة منبثقة داخل نفس خانة الحساب باسم / اسم المنتج */
     .acc-field-wrap { position: relative; }
     .acc-popover {
       position: absolute;
@@ -299,58 +321,127 @@
       align-items: center;
       gap: 8px;
     }
-    .acc-popover-item small {
+    .acc-popover-item small { color: var(--muted); font-size: 12px; font-weight: 500; }
+    .acc-popover-item:hover { background: rgba(52, 211, 153, 0.14); color: var(--accent); }
+
+    .invoice-print-box { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border); }
+    .review-box { margin-top: 18px; padding: 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); }
+    .review-summary { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.78rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 5px; text-align: right; white-space: nowrap; }
+    tfoot td {
+      font-weight: 800; color: var(--accent); border-top: 2px solid var(--border);
+      border-bottom: none; padding-top: 9px; background: rgba(52, 211, 153, 0.08);
+    }
+
+    /* شريط التنقل السفلي بنمط iOS (Home Indicator + Dock) */
+    .ios-bottom-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 800;
+      background: color-mix(in srgb, var(--card) 92%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 6px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    }
+    .ios-dock-inner {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    .ios-touch-handle-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 0 6px;
+      touch-action: pan-x;
+      cursor: grab;
+      user-select: none;
+    }
+    .ios-touch-handle {
+      width: 56px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--muted);
+      opacity: 0.7;
+      transition: transform 0.15s ease, width 0.15s ease, background 0.15s ease;
+    }
+    .ios-touch-handle-wrap.dragging .ios-touch-handle {
+      width: 82px;
+      background: var(--accent);
+      opacity: 1;
+    }
+    .ios-dock-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .ios-dock-btn {
+      margin: 0;
+      padding: 7px 4px;
+      border-radius: 11px;
+      background: transparent;
       color: var(--muted);
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 700;
+      border: none;
     }
-    .acc-popover-item:hover {
-      background: rgba(52, 211, 153, 0.14);
+    .ios-dock-btn.active {
+      background: rgba(52, 211, 153, 0.18);
       color: var(--accent);
     }
 
-    .invoice-print-box {
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px dashed var(--border);
+    /* مبدّل التبويبات السريع (مثل مبدّل التطبيقات في iPhone) */
+    .switcher-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 920;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px max(12px, env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     }
-    .review-box {
-      margin-top: 18px;
-      padding: 14px;
-      border-radius: 14px;
-      background: var(--bg);
+    .switcher-backdrop.hidden { display: none; }
+    .switcher-sheet {
+      width: 100%;
+      max-width: 680px;
+      background: var(--card);
       border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 14px;
     }
-    .review-summary {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-top: 8px;
-    }
-    .table-wrap {
+    .switcher-strip {
+      display: flex;
+      gap: 10px;
       overflow-x: auto;
+      padding: 6px 2px 10px;
       -webkit-overflow-scrolling: touch;
-      width: 100%;
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 12px;
-      font-size: 0.78rem;
-    }
-    th, td {
-      border-bottom: 1px solid var(--border);
-      padding: 6px 5px;
+    .switcher-card {
+      flex: 0 0 138px;
+      margin: 0;
+      padding: 14px 12px;
+      border-radius: 16px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      color: var(--text);
       text-align: right;
-      white-space: nowrap;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
-    tfoot td {
-      font-weight: 800;
-      color: var(--accent);
-      border-top: 2px solid var(--border);
-      border-bottom: none;
-      padding-top: 9px;
-      background: rgba(52, 211, 153, 0.08);
+    .switcher-card.active {
+      border-color: var(--accent);
+      background: rgba(52, 211, 153, 0.12);
     }
+    .switcher-card strong { font-size: 0.95rem; color: var(--accent); }
+    .switcher-card span { font-size: 0.78rem; color: var(--muted); }
 
     /* القائمة المنبثقة للإعدادات */
     .modal-backdrop {
@@ -383,99 +474,32 @@
       from { transform: translateY(24px); opacity: 0.6; }
       to { transform: translateY(0); opacity: 1; }
     }
-    .modal-handle {
-      width: 44px;
-      height: 5px;
-      border-radius: 999px;
-      background: var(--border);
-      margin: 0 auto 12px;
-    }
-    .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
+    .modal-handle { width: 44px; height: 5px; border-radius: 999px; background: var(--border); margin: 0 auto 12px; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .modal-close {
-      width: 36px;
-      height: 36px;
-      margin: 0;
-      padding: 0;
-      border-radius: 10px;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      font-size: 18px;
-      line-height: 1;
-      flex-shrink: 0;
+      width: 36px; height: 36px; margin: 0; padding: 0; border-radius: 10px;
+      background: var(--bg); color: var(--text); border: 1px solid var(--border); font-size: 18px; line-height: 1; flex-shrink: 0;
     }
-    .tools-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 12px;
+    .tools-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .tools-grid .secondary, .tools-grid label.secondary {
+      width: 100%; text-align: center; display: flex; align-items: center; justify-content: center; padding: 10px;
     }
-    .tools-grid .secondary,
-    .tools-grid label.secondary {
-      width: 100%;
-      text-align: center;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 10px;
-    }
-    .modal-footer {
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px dashed var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+    .modal-footer { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 10px; }
     .theme-seg {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 4px;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 4px;
     }
-    .theme-seg button {
-      margin: 0;
-      padding: 9px 6px;
-      font-size: 13px;
-      border-radius: 9px;
-      background: transparent;
-      color: var(--muted);
-      border: none;
-    }
-    .theme-seg button.active {
-      background: rgba(52, 211, 153, 0.2);
-      color: var(--accent);
-      font-weight: 800;
-    }
-    .logout-modal-btn {
-      margin: 0;
-      background: var(--danger);
-      color: #fff;
-      padding: 12px;
-      font-size: 15px;
-    }
+    .theme-seg button { margin: 0; padding: 9px 6px; font-size: 13px; border-radius: 9px; background: transparent; color: var(--muted); border: none; }
+    .theme-seg button.active { background: rgba(52, 211, 153, 0.2); color: var(--accent); font-weight: 800; }
+    .logout-modal-btn { margin: 0; background: var(--danger); color: #fff; padding: 12px; font-size: 15px; }
 
     .hidden { display: none; }
     @media print {
       body { background: #fff !important; color: #000 !important; }
-      .topbar, .nav, #loginView, #tab-home, #tab-sell, #tab-stock, #tab-accounts, #settingsModal, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
+      .topbar, .nav, .ios-bottom-dock, .switcher-backdrop, #loginView, #tab-home, #tab-sell, #tab-stock, #tab-accounts, #settingsModal, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
         display: none !important;
       }
-      .card, .review-box, .stat {
-        background: #fff !important;
-        color: #000 !important;
-        border-color: #d1d5db !important;
-        box-shadow: none !important;
-      }
+      .card, .review-box, .stat { background: #fff !important; color: #000 !important; border-color: #d1d5db !important; box-shadow: none !important; }
     }
   </style>
 </head>
@@ -497,13 +521,7 @@
         <label for="password">كلمة المرور</label>
         <div class="pass-wrap">
           <input id="password" type="password" autocomplete="current-password" required />
-          <button
-            type="button"
-            class="pass-toggle"
-            id="togglePassBtn"
-            aria-label="إظهار كلمة المرور"
-            aria-pressed="false"
-          >👁</button>
+          <button type="button" class="pass-toggle" id="togglePassBtn" aria-label="إظهار كلمة المرور" aria-pressed="false">👁</button>
         </div>
         <div class="row" style="justify-content: space-between; margin-top: 10px;">
           <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer; color:var(--text);">
@@ -535,13 +553,41 @@
 
       <section id="tab-home" class="tab-section">
         <div class="card">
+          <div class="welcome-banner">
+            <div class="title">أهلاً بك في عالم التقنية 👋</div>
+            <div class="sub">نتمنى لك يوماً موفقاً ومبيعات مباركة.</div>
+          </div>
           <div class="badge" id="roleBadge">متصل بـ Firebase</div>
           <h3 style="margin:0 0 8px;">ملخص المنظومة</h3>
           <div class="grid">
-            <div class="stat"><div>الخزينة</div><div class="num" id="statVault">0.00</div></div>
-            <div class="stat"><div>مبيعات اليوم</div><div class="num" id="statTodaySales">0.00</div></div>
-            <div class="stat"><div>ربح اليوم</div><div class="num" id="statTodayProfit">0.00</div></div>
-            <div class="stat"><div>فواتير اليوم</div><div class="num" id="statTodayInvoices">0</div></div>
+            <div class="stat clickable-card" data-jump-tab="accounts" role="button" tabindex="0">
+              <div>
+                <div>الخزينة</div>
+                <div class="card-hint">انقر للانتقال إلى الحسابات</div>
+              </div>
+              <div class="num" id="statVault">0.00</div>
+            </div>
+            <div class="stat clickable-card" data-jump-tab="reports" role="button" tabindex="0">
+              <div>
+                <div>مبيعات اليوم</div>
+                <div class="card-hint">انقر لفتح التقارير</div>
+              </div>
+              <div class="num" id="statTodaySales">0.00</div>
+            </div>
+            <div class="stat clickable-card" data-jump-tab="sell" role="button" tabindex="0">
+              <div>
+                <div>ربح اليوم</div>
+                <div class="card-hint">انقر للانتقال إلى البيع</div>
+              </div>
+              <div class="num" id="statTodayProfit">0.00</div>
+            </div>
+            <div class="stat clickable-card" data-jump-tab="reports" role="button" tabindex="0">
+              <div>
+                <div>فواتير اليوم</div>
+                <div class="card-hint">انقر لعرض السجل</div>
+              </div>
+              <div class="num" id="statTodayInvoices">0</div>
+            </div>
           </div>
           <div class="sync-status" id="autoSyncStatus"></div>
         </div>
@@ -576,7 +622,6 @@
             </div>
           </form>
 
-          <!-- طباعة فاتورة محددة أسفل البيع -->
           <div class="invoice-print-box">
             <h4 style="margin:0 0 8px;">طباعة فاتورة</h4>
             <div class="row" style="margin-top:0;">
@@ -593,15 +638,26 @@
         <div class="card">
           <h3 style="margin:0 0 8px;">التقارير</h3>
           <div class="grid">
-            <div class="stat"><div>قيمة المخزون (سعر البيع)</div><div class="num" id="repStockValue">0.00</div></div>
-            <div class="stat"><div>تكلفة المخزون (متوسط الشراء)</div><div class="num" id="repStockCost">0.00</div></div>
+            <div class="stat clickable-card" data-jump-tab="stock" role="button" tabindex="0">
+              <div>
+                <div>قيمة المخزون (سعر البيع)</div>
+                <div class="card-hint">انقر لفتح المخزن</div>
+              </div>
+              <div class="num" id="repStockValue">0.00</div>
+            </div>
+            <div class="stat clickable-card" data-jump-tab="stock" role="button" tabindex="0">
+              <div>
+                <div>تكلفة المخزون (متوسط الشراء)</div>
+                <div class="card-hint">انقر لفتح المخزن</div>
+              </div>
+              <div class="num" id="repStockCost">0.00</div>
+            </div>
           </div>
           <div class="row">
             <button class="secondary" id="printBtn" type="button">طباعة</button>
             <button class="secondary" id="savePdfBtn" type="button">حفظ PDF</button>
           </div>
 
-          <!-- سجل مراجعة حسب الفترة -->
           <div class="review-box">
             <h4 style="margin:0 0 8px;">سجل مراجعة المبيعات حسب الفترة</h4>
             <div class="grid">
@@ -655,7 +711,6 @@
         </div>
       </section>
 
-      <!-- تبويب المخزن -->
       <section id="tab-stock" class="tab-section hidden">
         <div class="card">
           <h3 id="stockFormTitle" style="margin:0 0 8px;">إضافة منتج إلى المخزن</h3>
@@ -707,7 +762,6 @@
         </div>
       </section>
 
-      <!-- تبويب الحسابات -->
       <section id="tab-accounts" class="tab-section hidden">
         <div class="card">
           <h3 id="accFormTitle" style="margin:0 0 10px;">الحسابات</h3>
@@ -780,6 +834,34 @@
           </div>
         </div>
       </section>
+
+      <!-- شريط لمس سفلي بنمط التنقل في iPhone -->
+      <div class="ios-bottom-dock" id="iosBottomDock">
+        <div class="ios-dock-inner">
+          <div class="ios-touch-handle-wrap" id="iosTouchHandle" title="اسحب للتبديل بين التبويبات أو انقر لفتح المبدّل">
+            <div class="ios-touch-handle"></div>
+          </div>
+          <div class="ios-dock-tabs">
+            <button type="button" class="ios-dock-btn active" data-tab="home">الرئيسية</button>
+            <button type="button" class="ios-dock-btn" data-tab="sell">البيع</button>
+            <button type="button" class="ios-dock-btn" data-tab="reports">التقارير</button>
+            <button type="button" class="ios-dock-btn" data-tab="stock">المخزن</button>
+            <button type="button" class="ios-dock-btn" data-tab="accounts">الحسابات</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- مبدّل التبويبات السريع -->
+  <div class="switcher-backdrop hidden" id="tabSwitcherModal" role="dialog" aria-modal="true" aria-label="مبدّل التبويبات">
+    <div class="switcher-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h4 style="margin:0;">التنقل السريع بين التبويبات</h4>
+        <button class="modal-close" id="closeSwitcherBtn" type="button" aria-label="إغلاق">×</button>
+      </div>
+      <div class="switcher-strip" id="switcherStrip"></div>
     </div>
   </div>
 
@@ -811,7 +893,6 @@
 
       <div class="sync-status" id="settingsSyncStatus"></div>
 
-      <!-- قبل النهاية: وضع نهاري / ليلي / تلقائي — ثم الخروج في الأسفل -->
       <div class="modal-footer">
         <div>
           <label style="margin:0 0 6px;">الوضع</label>
@@ -830,20 +911,8 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
     import {
-      getFirestore,
-      doc,
-      getDoc,
-      setDoc,
-      collection,
-      getDocs,
-      addDoc,
-      updateDoc,
-      deleteDoc,
-      query,
-      where,
-      onSnapshot,
-      writeBatch,
-      enableIndexedDbPersistence
+      getFirestore, doc, getDoc, setDoc, collection, getDocs, addDoc, updateDoc, deleteDoc,
+      query, where, onSnapshot, writeBatch, enableIndexedDbPersistence
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -861,10 +930,19 @@
     const db = getFirestore(app);
     enableIndexedDbPersistence(db).catch(() => {});
 
+    const TAB_ORDER = [
+      { id: "home", label: "الرئيسية", desc: "ملخص اليوم والخزينة" },
+      { id: "sell", label: "البيع", desc: "تسجيل الفواتير والطباعة" },
+      { id: "reports", label: "التقارير", desc: "المبيعات والأرباح والفترات" },
+      { id: "stock", label: "المخزن", desc: "الأصناف والمتوسط الحسابي" },
+      { id: "accounts", label: "الحسابات", desc: "الصرف والقبض والأرصدة" }
+    ];
+
     const MASTER_SHA256 = "249958f3ea0ed2dad6131e16f577790df8c201e4a649396c49145ca1599a89f6";
     const OFFLINE_AUTH_KEY = "shop_pos_offline_auth_v1";
     const MAX_ATTEMPTS = 5;
     const LOCK_SECONDS = 60;
+    let activeTabId = "home";
     let editingSaleIndex = null;
     let editingStockIndex = null;
     let editingAccountIndex = null;
@@ -874,7 +952,6 @@
     let stockSyncTimer = null;
     let shopSyncTimer = null;
     let pendingStockCloud = false;
-    let pendingAccountsCloud = false;
     let activeDateFrom = "";
     let activeDateTo = "";
 
@@ -905,13 +982,11 @@
       const m = localStorage.getItem(STORAGE_KEYS.theme) || "auto";
       return ["light", "dark", "auto"].includes(m) ? m : "auto";
     }
-
     function resolveIsLight(mode) {
       if (mode === "light") return true;
       if (mode === "dark") return false;
       return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
     }
-
     function applyTheme() {
       const mode = getThemeMode();
       const isLight = resolveIsLight(mode);
@@ -919,17 +994,12 @@
       document.body.classList.toggle("light", isLight);
       const themeMeta = document.querySelector('meta[name="theme-color"]');
       if (themeMeta) themeMeta.setAttribute("content", isLight ? "#ffffff" : "#0f1714");
-
-      document.querySelectorAll("[data-theme-mode]").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.themeMode === mode);
-      });
+      document.querySelectorAll("[data-theme-mode]").forEach((btn) => btn.classList.toggle("active", btn.dataset.themeMode === mode));
     }
-
     function setThemeMode(mode) {
       localStorage.setItem(STORAGE_KEYS.theme, mode);
       applyTheme();
     }
-
     window.matchMedia?.("(prefers-color-scheme: light)").addEventListener?.("change", () => {
       if (getThemeMode() === "auto") applyTheme();
     });
@@ -939,25 +1009,102 @@
       applyTheme();
       document.getElementById("settingsModal")?.classList.remove("hidden");
     }
-
     function closeSettingsModal() {
       document.getElementById("settingsModal")?.classList.add("hidden");
     }
 
+    function openSwitcherModal() {
+      const strip = document.getElementById("switcherStrip");
+      if (strip) {
+        strip.innerHTML = TAB_ORDER.map((t) =>
+          `<button type="button" class="switcher-card ${t.id === activeTabId ? "active" : ""}" data-switch-tab="${t.id}">
+            <strong>${esc(t.label)}</strong>
+            <span>${esc(t.desc)}</span>
+          </button>`
+        ).join("");
+        strip.querySelectorAll("[data-switch-tab]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            switchTab(btn.dataset.switchTab);
+            closeSwitcherModal();
+          });
+        });
+      }
+      document.getElementById("tabSwitcherModal")?.classList.remove("hidden");
+    }
+    function closeSwitcherModal() {
+      document.getElementById("tabSwitcherModal")?.classList.add("hidden");
+    }
+
+    function switchTab(tab) {
+      if (!TAB_ORDER.some((t) => t.id === tab)) return;
+      activeTabId = tab;
+      document.querySelectorAll(".tab-section").forEach((el) => el.classList.add("hidden"));
+      document.getElementById("tab-" + tab)?.classList.remove("hidden");
+      document.querySelectorAll("#topNav button[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".ios-dock-btn[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      renderAll();
+    }
+
+    // ربط البطاقات القابلة للنقر
+    document.querySelectorAll("[data-jump-tab]").forEach((card) => {
+      const go = () => switchTab(card.dataset.jumpTab);
+      card.addEventListener("click", go);
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          go();
+        }
+      });
+    });
+
+    // ربط أزرار الدوك السفلي
+    document.querySelectorAll(".ios-dock-btn[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // لمس وسحب المقبض السفلي مثل التنقل في iPhone
+    const handleWrap = document.getElementById("iosTouchHandle");
+    let dragStartX = 0;
+    let dragMoved = false;
+    handleWrap?.addEventListener("touchstart", (e) => {
+      dragStartX = e.touches[0].clientX;
+      dragMoved = false;
+      handleWrap.classList.add("dragging");
+    }, { passive: true });
+    handleWrap?.addEventListener("touchmove", (e) => {
+      const dx = e.touches[0].clientX - dragStartX;
+      if (Math.abs(dx) > 48 && !dragMoved) {
+        dragMoved = true;
+        const idx = TAB_ORDER.findIndex((t) => t.id === activeTabId);
+        const nextIdx = dx < 0
+          ? Math.min(TAB_ORDER.length - 1, idx + 1)
+          : Math.max(0, idx - 1);
+        if (nextIdx !== idx) switchTab(TAB_ORDER[nextIdx].id);
+      }
+    }, { passive: true });
+    handleWrap?.addEventListener("touchend", () => {
+      handleWrap.classList.remove("dragging");
+      if (!dragMoved) openSwitcherModal();
+    });
+    handleWrap?.addEventListener("click", () => {
+      if (!dragMoved) openSwitcherModal();
+      dragMoved = false;
+    });
+
+    document.getElementById("closeSwitcherBtn")?.addEventListener("click", closeSwitcherModal);
+    document.getElementById("tabSwitcherModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "tabSwitcherModal") closeSwitcherModal();
+    });
+
+    // بقية الدوال الأساسية (المخزن، المتوسط الحسابي، المبيعات، الحسابات، Firebase)
     function updateSaleStockAvailCard() {
       const select = document.getElementById("saleStockSelect");
       const valEl = document.getElementById("saleStockAvailVal");
       if (!select || !valEl) return;
       valEl.classList.remove("low", "out");
-      if (select.value === "") {
-        valEl.textContent = "—";
-        return;
-      }
+      if (select.value === "") { valEl.textContent = "—"; return; }
       const item = getStock()[Number(select.value)];
-      if (!item) {
-        valEl.textContent = "—";
-        return;
-      }
+      if (!item) { valEl.textContent = "—"; return; }
       const qty = Number(item.qty || 0);
       valEl.textContent = String(qty);
       if (qty <= 0) valEl.classList.add("out");
@@ -968,33 +1115,17 @@
       const input = document.getElementById(inputId);
       const pop = document.getElementById(popoverId);
       if (!input || !pop) return;
-
       const typed = normName(input.value);
-      if (!typed && !forceShow) {
-        pop.classList.add("hidden");
-        return;
-      }
-
-      const stock = getStock()
-        .map((item, idx) => ({ item, idx }))
-        .filter(({ item }) => !typed || normName(item.name).includes(typed));
-
-      if (!stock.length) {
-        pop.classList.add("hidden");
-        return;
-      }
-
-      pop.innerHTML = stock
-        .slice(0, 12)
-        .map(({ item, idx }) =>
-          `<button type="button" class="acc-popover-item" data-stock-pick="${idx}">
-            <span>${esc(item.name)}</span>
-            <small>متوفر: ${Number(item.qty || 0)} | متوسط: ${Number(item.cost || 0).toFixed(2)}</small>
-          </button>`
-        )
-        .join("");
+      if (!typed && !forceShow) { pop.classList.add("hidden"); return; }
+      const stock = getStock().map((item, idx) => ({ item, idx })).filter(({ item }) => !typed || normName(item.name).includes(typed));
+      if (!stock.length) { pop.classList.add("hidden"); return; }
+      pop.innerHTML = stock.slice(0, 12).map(({ item, idx }) =>
+        `<button type="button" class="acc-popover-item" data-stock-pick="${idx}">
+          <span>${esc(item.name)}</span>
+          <small>متوفر: ${Number(item.qty || 0)} | متوسط: ${Number(item.cost || 0).toFixed(2)}</small>
+        </button>`
+      ).join("");
       pop.classList.remove("hidden");
-
       pop.querySelectorAll("[data-stock-pick]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const idx = Number(btn.dataset.stockPick);
@@ -1005,360 +1136,48 @@
       });
     }
 
-    function resetStockForm() {
-      editingStockIndex = null;
-      document.getElementById("stockForm").reset();
-      document.getElementById("stockQty").value = 1;
-      document.getElementById("stockNamePopover")?.classList.add("hidden");
-      document.getElementById("stockFormTitle").textContent = "إضافة منتج إلى المخزن";
-      document.getElementById("stockSubmitBtn").textContent = "حفظ في المخزن";
-      document.getElementById("cancelStockEditBtn").classList.add("hidden");
-    }
-
-    function startEditStock(idx) {
-      const item = getStock()[idx];
-      if (!item) return;
-      editingStockIndex = idx;
-      switchTab("stock");
-      document.getElementById("stockName").value = item.name || "";
-      document.getElementById("stockQty").value = Number(item.qty || 0);
-      document.getElementById("stockCost").value = Number(item.cost || 0).toFixed(2);
-      document.getElementById("stockPrice").value = Number(item.price || 0).toFixed(2);
-      document.getElementById("stockNamePopover")?.classList.add("hidden");
-      document.getElementById("stockFormTitle").textContent = "تعديل منتج في المخزن";
-      document.getElementById("stockSubmitBtn").textContent = "حفظ التعديل";
-      document.getElementById("cancelStockEditBtn").classList.remove("hidden");
-      document.getElementById("stockName").focus();
-    }
-
-    function deleteStockItem(idx) {
-      const stock = getStock();
-      const item = stock[idx];
-      if (!item) return;
-      const ok = confirm(
-        `تأكيد الحذف:\nهل أنت متأكد من حذف المنتج "${item.name}" (الكمية: ${Number(item.qty || 0)}) من المخزن؟`
-      );
-      if (!ok) return;
-      const nextStock = stock.filter((_, i) => i !== idx);
-      setStock(nextStock);
-      scheduleStockSync(nextStock);
-      if (editingStockIndex === idx) resetStockForm();
-      renderAll();
-    }
-
-    function getSavedAccountNames() {
-      const accounts = getAccounts();
-      return [...new Set(accounts.map((a) => String(a.accountName || "").trim()).filter(Boolean))];
-    }
-
-    function renderAccPopover(forceShow = false) {
-      const pop = document.getElementById("accNamePopover");
-      const input = document.getElementById("accName");
-      if (!pop || !input) return;
-
-      const typed = input.value.trim().toLowerCase();
-      const names = getSavedAccountNames().filter((n) => !typed || n.toLowerCase().includes(typed));
-
-      const isNewEntry = editingAccountIndex === null;
-      const shouldShow =
-        names.length > 0 &&
-        (isNewEntry || activeTxType === "receipt") &&
-        (forceShow || activeTxType === "receipt" || typed.length > 0);
-
-      if (!shouldShow) {
-        pop.classList.add("hidden");
-        return;
-      }
-
-      pop.innerHTML = names
-        .map((n) => `<button type="button" class="acc-popover-item" data-acc-pick="${esc(n)}">${esc(n)}</button>`)
-        .join("");
-      pop.classList.remove("hidden");
-
-      pop.querySelectorAll("[data-acc-pick]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          input.value = btn.dataset.accPick || "";
-          pop.classList.add("hidden");
-          input.focus();
-        });
-      });
-    }
-
-    function setAccountTxType(type) {
-      activeTxType = type === "receipt" ? "receipt" : "expense";
-      document.querySelectorAll("[data-tx-type]").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.txType === activeTxType);
-      });
-      document.getElementById("expenseClauseWrap")?.classList.toggle("hidden", activeTxType !== "expense");
-      document.getElementById("receiptClauseWrap")?.classList.toggle("hidden", activeTxType !== "receipt");
-
-      if (activeTxType === "receipt") {
-        renderAccPopover(true);
-      } else {
-        document.getElementById("accNamePopover")?.classList.add("hidden");
-      }
-    }
-
-    function resetAccountForm() {
-      editingAccountIndex = null;
-      document.getElementById("accountForm").reset();
-      document.getElementById("accFormTitle").textContent = "الحسابات";
-      document.getElementById("accSubmitBtn").textContent = "إضافة وحفظ في السجل";
-      document.getElementById("cancelAccEditBtn").classList.add("hidden");
-      document.getElementById("accNamePopover")?.classList.add("hidden");
-      setAccountTxType("expense");
-    }
-
-    function startEditAccountEntry(idx) {
-      const entry = getAccounts()[idx];
-      if (!entry) return;
-      editingAccountIndex = idx;
-      switchTab("accounts");
-      setAccountTxType(entry.type === "receipt" ? "receipt" : "expense");
-      document.getElementById("accAmount").value = Number(entry.amount || 0);
-      document.getElementById("accName").value = entry.accountName || "";
-      if (entry.type === "receipt") {
-        const recSel = document.getElementById("receiptClause");
-        if (recSel) recSel.value = entry.clause || "استرداد";
-      } else {
-        const expSel = document.getElementById("expenseClause");
-        if (expSel) expSel.value = entry.clause || "إيجار محل";
-      }
-      document.getElementById("accNote").value = entry.note || "";
-      document.getElementById("accFormTitle").textContent = "تعديل قيد الحساب";
-      document.getElementById("accSubmitBtn").textContent = "حفظ التعديل";
-      document.getElementById("cancelAccEditBtn").classList.remove("hidden");
-      document.getElementById("accNamePopover")?.classList.add("hidden");
-      document.getElementById("accAmount").focus();
-    }
-
-    function startEditAccountByName(accountName) {
-      const accounts = getAccounts();
-      const target = String(accountName || "").trim();
-      const idx = accounts.findIndex((a) => String(a.accountName || "").trim() === target);
-      if (idx < 0) return;
-      startEditAccountEntry(idx);
-    }
-
-    async function deleteAccountByName(accountName, bal, statusLabel) {
-      const target = String(accountName || "").trim();
-      if (!target) return;
-      const ok = confirm(
-        `إشعار تأكيد الحذف:\nهل أنت متأكد من حذف حساب (${target})؟\nالرصيد الحالي: ${Number(bal || 0).toFixed(2)}\nالحالة: ${statusLabel}\nسيتم حذف جميع القيود المرتبطة بهذا الحساب من المنظومة.`
-      );
-      if (!ok) return;
-
-      const accounts = getAccounts();
-      const remaining = [];
-      for (const entry of accounts) {
-        if (String(entry.accountName || "").trim() === target) {
-          if (entry.cloudId) await deleteAccountCloud(entry.cloudId);
+    function mergeDuplicateStock(stockArr) {
+      const map = new Map();
+      const order = [];
+      for (const raw of stockArr) {
+        const name = String(raw?.name || "").trim().replace(/\s+/g, " ");
+        const key = normName(name);
+        if (!key) continue;
+        const qty = Math.max(0, Number(raw?.qty || 0));
+        const cost = Math.max(0, Number(raw?.cost || 0));
+        const price = Math.max(0, Number(raw?.price || 0));
+        if (!map.has(key)) {
+          map.set(key, { name, qty, cost, price });
+          order.push(key);
         } else {
-          remaining.push(entry);
+          const existing = map.get(key);
+          const totalQty = existing.qty + qty;
+          existing.cost = totalQty > 0 ? (existing.qty * existing.cost + qty * cost) / totalQty : cost;
+          existing.qty = totalQty;
+          if (price > 0) existing.price = price;
         }
       }
-      setAccounts(remaining);
-      if (editingAccountIndex !== null) resetAccountForm();
-      renderAll();
+      return order.map((k) => map.get(k));
     }
 
-    function parseSaleDate(sale) {
-      if (sale?.createdAt) {
-        const dt = new Date(sale.createdAt);
-        if (!Number.isNaN(dt.getTime())) return dt;
-      }
-      if (sale?.date) {
-        const match = String(sale.date).match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
-        if (match) {
-          return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-        }
-      }
-      return null;
+    function safeParseArray(key) {
+      try { const p = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(p) ? p : []; } catch { return []; }
     }
+    function getSales() { return safeParseArray(STORAGE_KEYS.sales); }
+    function getStock() { return safeParseArray(STORAGE_KEYS.stock); }
+    function getAccounts() { return safeParseArray(STORAGE_KEYS.accounts); }
+    function setSales(v) { localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(v)); }
+    function setStock(v) { localStorage.setItem(STORAGE_KEYS.stock, JSON.stringify(v)); }
+    function setAccounts(v) { localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(v)); }
 
-    function isSameDay(sale, targetDate = new Date()) {
-      const dt = parseSaleDate(sale);
-      if (!dt) return sale?.day === targetDate.toLocaleDateString("ar");
-      return (
-        dt.getFullYear() === targetDate.getFullYear() &&
-        dt.getMonth() === targetDate.getMonth() &&
-        dt.getDate() === targetDate.getDate()
-      );
-    }
-
-    function isSaleInRange(sale, fromStr, toStr) {
-      if (!fromStr && !toStr) return true;
-      const dt = parseSaleDate(sale);
-      if (!dt) return false;
-      const time = dt.getTime();
-      if (fromStr && time < new Date(fromStr + "T00:00:00").getTime()) return false;
-      if (toStr && time > new Date(toStr + "T23:59:59.999").getTime()) return false;
-      return true;
-    }
-
-    function calcSaleProfit(s) {
-      const total = Number(s.total ?? s.price ?? 0);
-      const qty = Number(s.qty || 1);
-      const cost = Number(s.cost || 0);
-      return s.freeItem ? total : total - cost * qty;
-    }
-
-    function getFilteredSalesReportData() {
-      const sales = getSales();
-      const indexed = sales.map((s, idx) => ({ sale: s, idx }));
-      const rows = indexed.filter(({ sale }) => isSaleInRange(sale, activeDateFrom, activeDateTo));
-      const totalQty = rows.reduce((sum, { sale }) => sum + Number(sale.qty || 1), 0);
-      const totalAmount = rows.reduce((sum, { sale }) => sum + Number(sale.total ?? sale.price ?? 0), 0);
-      const totalProfit = rows.reduce((sum, { sale }) => sum + calcSaleProfit(sale), 0);
-      const periodLabel = (!activeDateFrom && !activeDateTo)
-        ? "جميع التواريخ"
-        : `من ${activeDateFrom || "البداية"} إلى ${activeDateTo || "النهاية"}`;
-      return { rows, totalQty, totalAmount, totalProfit, periodLabel };
-    }
-
-    function openHtmlPrintWindow(html) {
-      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const win = window.open(url, "_blank", "noopener");
-      if (!win) {
-        const iframe = document.createElement("iframe");
-        iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
-        iframe.src = url;
-        document.body.appendChild(iframe);
-        iframe.onload = () => {
-          setTimeout(() => {
-            iframe.contentWindow?.print();
-            setTimeout(() => {
-              iframe.remove();
-              URL.revokeObjectURL(url);
-            }, 1500);
-          }, 250);
-        };
-        return;
-      }
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }
-
-    function printSelectedInvoice() {
-      const select = document.getElementById("printInvoiceSelect");
-      const sales = getSales();
-      const idx = select?.value === "" ? -1 : Number(select?.value);
-      const sale = idx >= 0 ? sales[idx] : null;
-      if (!sale) return alert("اختر الفاتورة المراد طباعتها أولاً.");
-      const shopName = getSystemName();
-      const qty = Math.max(1, Number(sale.qty || 1));
-      const total = Number(sale.total ?? sale.price ?? 0);
-      const unitPrice = Number(sale.price ?? total / qty);
-      const html = `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <title>فاتورة - ${esc(shopName)}</title>
-  <style>
-    @page { size: 80mm auto; margin: 4mm; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; color: #111827; background: #fff; font-size: 13px; }
-    .receipt { max-width: 340px; margin: 0 auto; padding: 8px; }
-    .center { text-align: center; }
-    h2 { margin: 0 0 4px; font-size: 18px; color: #065f46; }
-    .muted { color: #4b5563; font-size: 11.5px; }
-    hr { border: none; border-top: 1px dashed #9ca3af; margin: 10px 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { padding: 5px 2px; text-align: right; border-bottom: 1px solid #e5e7eb; }
-    .total-row td { font-weight: 800; font-size: 14px; border-top: 2px solid #065f46; border-bottom: none; padding-top: 8px; }
-  </style>
-</head>
-<body>
-  <div class="receipt">
-    <div class="center">
-      <h2>${esc(shopName)}</h2>
-      <div class="muted">فاتورة بيع رقم #${idx + 1}</div>
-      <div class="muted">${esc(sale.date || "")}</div>
-    </div>
-    <hr />
-    <table>
-      <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
-      <tbody><tr><td>${esc(sale.name)}</td><td>${qty}</td><td>${unitPrice.toFixed(2)}</td><td>${total.toFixed(2)}</td></tr></tbody>
-      <tfoot><tr class="total-row"><td colspan="3">الإجمالي</td><td>${total.toFixed(2)}</td></tr></tfoot>
-    </table>
-    <hr />
-    <div class="center muted">النوع: ${sale.freeItem ? "ابحث عن الصنف" : "مخزن"} — شكراً لتعاملكم معنا</div>
-  </div>
-  <script>window.addEventListener("load", () => setTimeout(() => window.print(), 200));<\/script>
-</body>
-</html>`;
-      openHtmlPrintWindow(html);
-    }
-
-    function buildReportHtml(mode) {
-      const shopName = getSystemName();
-      const { rows, totalQty, totalAmount, totalProfit, periodLabel } = getFilteredSalesReportData();
-      const issuedAt = new Date().toLocaleString("ar");
-      const rowsHtml = rows.length
-        ? rows.map(({ sale: s }, i) => {
-            const total = Number(s.total ?? s.price ?? 0);
-            const qty = Number(s.qty || 1);
-            const profit = calcSaleProfit(s);
-            return `<tr><td>${i + 1}</td><td>${esc(s.name)}</td><td>${s.freeItem ? "ابحث عن الصنف" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td></tr>`;
-          }).join("")
-        : `<tr><td colspan="7" style="text-align:center;">لا توجد مبيعات في الفترة المحددة.</td></tr>`;
-
-      return `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <title>${esc(shopName)} - تقرير المبيعات (${esc(periodLabel)})</title>
-  <style>
-    @page { size: A4 portrait; margin: 12mm; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; color: #111827; background: #fff; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #059669; padding-bottom: 10px; margin-bottom: 14px; }
-    .header h1 { margin: 0 0 4px; font-size: 20px; color: #065f46; }
-    .meta { font-size: 12px; color: #4b5563; line-height: 1.6; }
-    .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
-    .box { border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 10px; background: #f9fafb; }
-    .box .lbl { font-size: 11px; color: #4b5563; }
-    .box .val { font-size: 15px; font-weight: 800; color: #065f46; margin-top: 3px; }
-    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-    th, td { border: 1px solid #d1d5db; padding: 6px 6px; text-align: right; }
-    th { background: #ecfdf5; color: #065f46; font-weight: 700; }
-    tfoot td { background: #f0fdf4; font-weight: 800; color: #065f46; border-top: 2px solid #059669; }
-    .hint { margin-top: 10px; font-size: 11px; color: #6b7280; }
-    @media print { .hint { display: none; } }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <h1>${esc(shopName)}</h1>
-      <div class="meta">كشف مبيعات تفصيلي حسب الفترة: <strong>${esc(periodLabel)}</strong></div>
-    </div>
-    <div class="meta" style="text-align:left;">
-      <div>النوع: ${mode === "pdf" ? "حفظ PDF" : "طباعة"}</div>
-      <div>تاريخ الإصدار: ${esc(issuedAt)}</div>
-    </div>
-  </div>
-  <div class="summary">
-    <div class="box"><div class="lbl">عدد الفواتير</div><div class="val">${rows.length}</div></div>
-    <div class="box"><div class="lbl">إجمالي الكميات</div><div class="val">${totalQty}</div></div>
-    <div class="box"><div class="lbl">إجمالي المبيعات</div><div class="val">${totalAmount.toFixed(2)}</div></div>
-    <div class="box"><div class="lbl">إجمالي الأرباح</div><div class="val">${totalProfit.toFixed(2)}</div></div>
-  </div>
-  <table>
-    <thead><tr><th>#</th><th>الصنف</th><th>النوع</th><th>الكمية</th><th>الإجمالي</th><th>الربح</th><th>التاريخ</th></tr></thead>
-    <tbody>${rowsHtml}</tbody>
-    <tfoot><tr><td colspan="3">الإجمالي</td><td>${totalQty}</td><td>${totalAmount.toFixed(2)}</td><td>${totalProfit.toFixed(2)}</td><td></td></tr></tfoot>
-  </table>
-  <div class="hint">${mode === "pdf" ? "في نافذة المشاركة/الطباعة في Safari اختر «حفظ في الملفات» أو «Save as PDF»." : "اختر الطابعة المناسبة ثم اضغط طباعة."}</div>
-  <script>window.addEventListener("load", () => setTimeout(() => window.print(), 220));<\/script>
-</body>
-</html>`;
-    }
-
-    function openReportOutput(mode) {
-      const { rows } = getFilteredSalesReportData();
-      if (!rows.length) return alert("لا توجد مبيعات في الفترة المحددة للطباعة أو الحفظ.");
-      openHtmlPrintWindow(buildReportHtml(mode));
+    function getSystemName() { return localStorage.getItem(STORAGE_KEYS.shopName) || "عالم التقنية"; }
+    function applySystemName(name) {
+      const clean = (name || "").trim() || "عالم التقنية";
+      const t = document.getElementById("shopTitle");
+      const i = document.getElementById("shopNameInput");
+      if (t) t.textContent = clean;
+      if (i) i.value = clean;
+      document.title = clean;
     }
 
     function setSyncStatus(msg) {
@@ -1373,116 +1192,47 @@
       return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
     }
 
-    function getSystemName() { return localStorage.getItem(STORAGE_KEYS.shopName) || "عالم التقنية"; }
-    function applySystemName(name) {
-      const clean = (name || "").trim() || "عالم التقنية";
-      const titleEl = document.getElementById("shopTitle");
-      const inputEl = document.getElementById("shopNameInput");
-      if (titleEl) titleEl.textContent = clean;
-      if (inputEl) inputEl.value = clean;
-      document.title = clean;
-    }
-
-    function safeParseArray(key) {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(key) || "[]");
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    }
-
-    function getSales() { return safeParseArray(STORAGE_KEYS.sales); }
-    function getStock() { return safeParseArray(STORAGE_KEYS.stock); }
-    function getAccounts() { return safeParseArray(STORAGE_KEYS.accounts); }
-    function setSales(v) { localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(v)); }
-    function setStock(v) { localStorage.setItem(STORAGE_KEYS.stock, JSON.stringify(v)); }
-    function setAccounts(v) { localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(v)); }
-
-    function mergeDuplicateStock(stockArr) {
-      const map = new Map();
-      const order = [];
-      for (const raw of stockArr) {
-        const name = String(raw?.name || "").trim().replace(/\s+/g, " ");
-        const key = normName(name);
-        if (!key) continue;
-        const qty = Math.max(0, Number(raw?.qty || 0));
-        const cost = Math.max(0, Number(raw?.cost || 0));
-        const price = Math.max(0, Number(raw?.price || 0));
-
-        if (!map.has(key)) {
-          const item = { name, qty, cost, price };
-          map.set(key, item);
-          order.push(key);
-        } else {
-          const existing = map.get(key);
-          const totalQty = existing.qty + qty;
-          if (totalQty > 0) {
-            existing.cost = (existing.qty * existing.cost + qty * cost) / totalQty;
-          } else {
-            existing.cost = cost;
-          }
-          existing.qty = totalQty;
-          if (price > 0) existing.price = price;
-        }
-      }
-      return order.map((k) => map.get(k));
-    }
-
     async function saveOfflineAuth(email, password) {
       const cleanEmail = (email || "").trim().toLowerCase();
-      const salt = "shop_pos_salt_v1:" + cleanEmail;
-      const hash = await sha256Hex(salt + ":" + (password || ""));
+      const hash = await sha256Hex("shop_pos_salt_v1:" + cleanEmail + ":" + (password || ""));
       localStorage.setItem(OFFLINE_AUTH_KEY, JSON.stringify({ email: cleanEmail, hash }));
     }
-
     async function verifyOfflineAuth(email, password) {
       try {
         const raw = JSON.parse(localStorage.getItem(OFFLINE_AUTH_KEY) || "null");
         if (!raw?.email || !raw?.hash) return false;
         const cleanEmail = (email || "").trim().toLowerCase();
         if (cleanEmail !== raw.email) return false;
-        const salt = "shop_pos_salt_v1:" + cleanEmail;
-        const hash = await sha256Hex(salt + ":" + (password || ""));
+        const hash = await sha256Hex("shop_pos_salt_v1:" + cleanEmail + ":" + (password || ""));
         return hash === raw.hash;
-      } catch {
-        return false;
-      }
+      } catch { return false; }
     }
 
     function encodeRememberPass(pass) {
       const bytes = new TextEncoder().encode("pos_rem_v1:" + pass);
-      let bin = "";
-      bytes.forEach((b) => (bin += String.fromCharCode(b)));
+      let bin = ""; bytes.forEach((b) => (bin += String.fromCharCode(b)));
       return btoa(bin);
     }
-
     function decodeRememberPass(encoded) {
       try {
         const bin = atob(encoded);
         const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
         const text = new TextDecoder().decode(bytes);
         return text.startsWith("pos_rem_v1:") ? text.slice("pos_rem_v1:".length) : "";
-      } catch {
-        return "";
-      }
+      } catch { return ""; }
     }
-
     function loadRememberedCredentials() {
       const enabled = localStorage.getItem(REMEMBER_KEYS.remember) === "1";
-      const rememberEl = document.getElementById("rememberMe");
-      const userEl = document.getElementById("username");
-      const passEl = document.getElementById("password");
-      if (!rememberEl || !userEl || !passEl) return;
-      rememberEl.checked = enabled;
+      const r = document.getElementById("rememberMe");
+      const u = document.getElementById("username");
+      const p = document.getElementById("password");
+      if (!r || !u || !p) return;
+      r.checked = enabled;
       if (enabled) {
-        const savedUser = localStorage.getItem(REMEMBER_KEYS.savedUser);
-        const savedPass = decodeRememberPass(localStorage.getItem(REMEMBER_KEYS.savedPassEnc) || "");
-        if (savedUser) userEl.value = savedUser;
-        if (savedPass) passEl.value = savedPass;
+        u.value = localStorage.getItem(REMEMBER_KEYS.savedUser) || "";
+        p.value = decodeRememberPass(localStorage.getItem(REMEMBER_KEYS.savedPassEnc) || "");
       }
     }
-
     function saveRememberedCredentials(username, password, enabled) {
       if (!enabled) {
         localStorage.removeItem(REMEMBER_KEYS.remember);
@@ -1496,7 +1246,6 @@
     }
 
     function isLocked() { return Date.now() < Number(sessionStorage.getItem("pos_lock_until") || "0"); }
-
     function registerFailure() {
       const count = Number(sessionStorage.getItem("pos_fail_count") || "0") + 1;
       if (count >= MAX_ATTEMPTS) {
@@ -1510,14 +1259,8 @@
 
     async function saveShopMetaCloud(name) {
       if (!cloudUid) return;
-      try {
-        await setDoc(doc(db, "shops", cloudUid), { ownerId: cloudUid, name, updatedAt: new Date().toISOString() }, { merge: true });
-        setSyncStatus("المزامنة التلقائية نشطة.");
-      } catch {
-        setSyncStatus("بانتظار الاتصال لحفظ الإعدادات في السحابة.");
-      }
+      try { await setDoc(doc(db, "shops", cloudUid), { ownerId: cloudUid, name, updatedAt: new Date().toISOString() }, { merge: true }); } catch {}
     }
-
     function scheduleShopSync(name) {
       if (!cloudUid) return;
       clearTimeout(shopSyncTimer);
@@ -1527,34 +1270,21 @@
     async function pushStockCloud(stockArr) {
       if (!cloudUid) return;
       const merged = mergeDuplicateStock(stockArr);
-      if (!navigator.onLine) {
-        pendingStockCloud = true;
-        setSyncStatus("محفوظ محلياً — سيتم الرفع تلقائياً عند عودة الإنترنت.");
-        return;
-      }
+      if (!navigator.onLine) { pendingStockCloud = true; return; }
       try {
-        const q = query(collection(db, "stock_items"), where("ownerId", "==", cloudUid));
-        const snap = await getDocs(q);
+        const snap = await getDocs(query(collection(db, "stock_items"), where("ownerId", "==", cloudUid)));
         const batch = writeBatch(db);
         snap.docs.forEach((d) => batch.delete(d.ref));
         merged.forEach((item) => {
-          const ref = doc(collection(db, "stock_items"));
-          batch.set(ref, {
-            ownerId: cloudUid,
-            name: item.name,
-            qty: Number(item.qty || 0),
-            cost: Number(item.cost || 0),
-            price: Number(item.price || 0)
+          batch.set(doc(collection(db, "stock_items")), {
+            ownerId: cloudUid, name: item.name, qty: Number(item.qty || 0), cost: Number(item.cost || 0), price: Number(item.price || 0)
           });
         });
         await batch.commit();
         pendingStockCloud = false;
         setSyncStatus("المزامنة التلقائية نشطة.");
-      } catch {
-        pendingStockCloud = true;
-      }
+      } catch { pendingStockCloud = true; }
     }
-
     function scheduleStockSync(stockArr) {
       if (!cloudUid) return;
       pendingStockCloud = true;
@@ -1566,168 +1296,82 @@
       if (!cloudUid) return null;
       try {
         const ref = await addDoc(collection(db, "sales_records"), {
-          ownerId: cloudUid, name: saleObj.name, qty: Number(saleObj.qty || 1),
-          price: Number(saleObj.price || 0), cost: Number(saleObj.cost || 0),
-          freeItem: Boolean(saleObj.freeItem), total: Number(saleObj.total || 0),
+          ownerId: cloudUid, name: saleObj.name, qty: Number(saleObj.qty || 1), price: Number(saleObj.price || 0),
+          cost: Number(saleObj.cost || 0), freeItem: Boolean(saleObj.freeItem), total: Number(saleObj.total || 0),
           createdAt: saleObj.createdAt || new Date().toISOString()
         });
-        setSyncStatus("المزامنة التلقائية نشطة.");
         return ref.id;
-      } catch {
-        setSyncStatus("محفوظ محلياً — ستُرفع الفاتورة عند عودة الاتصال.");
-        return null;
-      }
+      } catch { return null; }
     }
-
     async function updateSaleCloud(cloudId, saleObj) {
       if (!cloudUid || !cloudId) return;
       await updateDoc(doc(db, "sales_records", cloudId), {
         name: saleObj.name, qty: Number(saleObj.qty || 1), price: Number(saleObj.price || 0),
         cost: Number(saleObj.cost || 0), freeItem: Boolean(saleObj.freeItem), total: Number(saleObj.total || 0)
-      }).then(() => setSyncStatus("المزامنة التلقائية نشطة.")).catch(() => {});
+      }).catch(() => {});
     }
-
     async function deleteSaleCloud(cloudId) {
       if (!cloudUid || !cloudId) return;
-      await deleteDoc(doc(db, "sales_records", cloudId)).then(() => setSyncStatus("المزامنة التلقائية نشطة.")).catch(() => {});
+      await deleteDoc(doc(db, "sales_records", cloudId)).catch(() => {});
     }
 
     async function addAccountCloud(entry) {
       if (!cloudUid) return null;
       try {
         const ref = await addDoc(collection(db, "account_entries"), {
-          ownerId: cloudUid,
-          type: entry.type,
-          accountName: entry.accountName,
-          clause: entry.clause,
-          amount: Number(entry.amount || 0),
-          note: entry.note || "",
-          createdAt: entry.createdAt || new Date().toISOString()
+          ownerId: cloudUid, type: entry.type, accountName: entry.accountName, clause: entry.clause,
+          amount: Number(entry.amount || 0), note: entry.note || "", createdAt: entry.createdAt || new Date().toISOString()
         });
-        pendingAccountsCloud = false;
-        setSyncStatus("المزامنة التلقائية نشطة.");
         return ref.id;
-      } catch (err) {
-        console.error("Account cloud sync error:", err?.code, err?.message, err);
-        pendingAccountsCloud = false;
-        const statusEl = document.getElementById("settingsSyncStatus");
-        if (statusEl) {
-          statusEl.textContent = `تعذّر رفع الحساب (${err?.code || "permission/network"}) — محفوظ محلياً.`;
-        }
-        return null;
-      }
+      } catch { return null; }
     }
-
     async function updateAccountCloud(cloudId, entry) {
       if (!cloudUid || !cloudId) return;
       await updateDoc(doc(db, "account_entries", cloudId), {
-        type: entry.type,
-        accountName: entry.accountName,
-        clause: entry.clause,
-        amount: Number(entry.amount || 0),
-        note: entry.note || ""
-      }).then(() => {
-        pendingAccountsCloud = false;
-        setSyncStatus("المزامنة التلقائية نشطة.");
-      }).catch((err) => {
-        console.error("Account cloud update error:", err);
-        pendingAccountsCloud = false;
-      });
+        type: entry.type, accountName: entry.accountName, clause: entry.clause, amount: Number(entry.amount || 0), note: entry.note || ""
+      }).catch(() => {});
     }
-
     async function deleteAccountCloud(cloudId) {
       if (!cloudUid || !cloudId) return;
-      await deleteDoc(doc(db, "account_entries", cloudId)).then(() => {
-        setSyncStatus("المزامنة التلقائية نشطة.");
-      }).catch((err) => {
-        console.error("Account cloud delete error:", err);
-      });
+      await deleteDoc(doc(db, "account_entries", cloudId)).catch(() => {});
     }
 
-    async function flushPendingAccountsCloud() {
-      if (!cloudUid || !navigator.onLine) return;
-      const accounts = getAccounts();
-      let changed = false;
-      for (let i = 0; i < accounts.length; i++) {
-        if (!accounts[i].cloudId) {
-          const id = await addAccountCloud(accounts[i]);
-          if (id) {
-            accounts[i].cloudId = id;
-            changed = true;
-          }
-        }
-      }
-      if (changed) setAccounts(accounts);
-      pendingAccountsCloud = false;
-    }
-
-    function stopCloudListeners() {
-      cloudUnsubs.forEach((fn) => fn());
-      cloudUnsubs = [];
-    }
-
+    function stopCloudListeners() { cloudUnsubs.forEach((fn) => fn()); cloudUnsubs = []; }
     function startCloudListeners(uid) {
       stopCloudListeners();
-      const unsubShop = onSnapshot(doc(db, "shops", uid), (snap) => {
-        if (snap.exists() && snap.data()?.name) {
-          const name = String(snap.data().name);
-          localStorage.setItem(STORAGE_KEYS.shopName, name);
-          applySystemName(name);
-        }
-      });
-      const unsubStock = onSnapshot(query(collection(db, "stock_items"), where("ownerId", "==", uid)), (snap) => {
-        if (pendingStockCloud) return;
-        const cloudStock = mergeDuplicateStock(snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            name: data.name || "",
-            qty: Number(data.qty || 0),
-            cost: Number(data.cost || 0),
-            price: Number(data.price || 0)
-          };
-        }));
-        setStock(cloudStock);
-        renderAll();
-      });
-      const unsubSales = onSnapshot(query(collection(db, "sales_records"), where("ownerId", "==", uid)), (snap) => {
-        const cloudSales = snap.docs
-          .map((d) => {
+      cloudUnsubs.push(
+        onSnapshot(doc(db, "shops", uid), (snap) => {
+          if (snap.exists() && snap.data()?.name) {
+            localStorage.setItem(STORAGE_KEYS.shopName, String(snap.data().name));
+            applySystemName(String(snap.data().name));
+          }
+        }),
+        onSnapshot(query(collection(db, "stock_items"), where("ownerId", "==", uid)), (snap) => {
+          if (pendingStockCloud) return;
+          setStock(mergeDuplicateStock(snap.docs.map((d) => d.data())));
+          renderAll();
+        }),
+        onSnapshot(query(collection(db, "sales_records"), where("ownerId", "==", uid)), (snap) => {
+          const list = snap.docs.map((d) => {
             const data = d.data();
             const iso = data.createdAt || new Date().toISOString();
             const dt = new Date(iso);
-            return {
-              cloudId: d.id, name: data.name || "", qty: Number(data.qty || 1),
-              price: Number(data.price || 0), cost: Number(data.cost || 0),
-              freeItem: Boolean(data.freeItem), total: Number(data.total || 0),
-              createdAt: iso, day: dt.toLocaleDateString("ar"), date: dt.toLocaleString("ar")
-            };
-          })
-          .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-        setSales(cloudSales);
-        renderAll();
-      });
-      const unsubAccounts = onSnapshot(query(collection(db, "account_entries"), where("ownerId", "==", uid)), (snap) => {
-        const cloudAccounts = snap.docs
-          .map((d) => {
+            return { cloudId: d.id, name: data.name || "", qty: Number(data.qty || 1), price: Number(data.price || 0), cost: Number(data.cost || 0), freeItem: Boolean(data.freeItem), total: Number(data.total || 0), createdAt: iso, day: dt.toLocaleDateString("ar"), date: dt.toLocaleString("ar") };
+          }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+          setSales(list);
+          renderAll();
+        }),
+        onSnapshot(query(collection(db, "account_entries"), where("ownerId", "==", uid)), (snap) => {
+          const list = snap.docs.map((d) => {
             const data = d.data();
             const iso = data.createdAt || new Date().toISOString();
             const dt = new Date(iso);
-            return {
-              cloudId: d.id,
-              type: data.type === "receipt" ? "receipt" : "expense",
-              accountName: data.accountName || "",
-              clause: data.clause || "",
-              amount: Number(data.amount || 0),
-              note: data.note || "",
-              createdAt: iso,
-              date: dt.toLocaleString("ar")
-            };
-          })
-          .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-        setAccounts(cloudAccounts);
-        renderAll();
-      });
-      cloudUnsubs.push(unsubShop, unsubStock, unsubSales, unsubAccounts);
+            return { cloudId: d.id, type: data.type === "receipt" ? "receipt" : "expense", accountName: data.accountName || "", clause: data.clause || "", amount: Number(data.amount || 0), note: data.note || "", createdAt: iso, date: dt.toLocaleString("ar") };
+          }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+          setAccounts(list);
+          renderAll();
+        })
+      );
     }
 
     async function syncFromCloud() {
@@ -1740,27 +1384,9 @@
         } else {
           await saveShopMetaCloud(getSystemName());
         }
-        const stockSnap = await getDocs(query(collection(db, "stock_items"), where("ownerId", "==", cloudUid)));
-        if (stockSnap.empty && getStock().length) await pushStockCloud(getStock());
-        const salesSnap = await getDocs(query(collection(db, "sales_records"), where("ownerId", "==", cloudUid)));
-        if (salesSnap.empty && getSales().length) {
-          const localSales = getSales();
-          for (let i = 0; i < localSales.length; i++) {
-            if (!localSales[i].cloudId) {
-              const id = await addSaleCloud(localSales[i]);
-              if (id) localSales[i].cloudId = id;
-            }
-          }
-          setSales(localSales);
-        }
-        await flushPendingAccountsCloud();
         startCloudListeners(cloudUid);
-        if (!pendingStockCloud) {
-          setSyncStatus("المزامنة التلقائية نشطة.");
-        }
-      } catch (err) {
-        console.error("syncFromCloud error:", err);
-      }
+        if (!pendingStockCloud) setSyncStatus("المزامنة التلقائية نشطة.");
+      } catch {}
     }
 
     async function verifyCredentials(username, password) {
@@ -1784,85 +1410,59 @@
         }
         return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
       }
-      const inputHash = await sha256Hex(password || "");
-      const isMaster = MASTER_SHA256.length === 64 && inputHash === MASTER_SHA256.toLowerCase();
-      if (isMaster) {
-        sessionStorage.removeItem("pos_fail_count");
-        sessionStorage.removeItem("pos_lock_until");
-        return { ok: true, isMaster: true, cloud: false, offline: true };
-      }
+      const isMaster = MASTER_SHA256.length === 64 && (await sha256Hex(password || "")) === MASTER_SHA256.toLowerCase();
+      if (isMaster) return { ok: true, isMaster: true, cloud: false, offline: true };
       return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
     }
 
-    function resetSaleForm() {
-      editingSaleIndex = null;
-      document.getElementById("saleForm").reset();
-      document.getElementById("itemQty").value = 1;
-      document.getElementById("saleNamePopover")?.classList.add("hidden");
-      document.getElementById("saleFormTitle").textContent = "إضافة عملية بيع";
-      document.getElementById("saleSubmitBtn").textContent = "تسجيل البيع";
-      document.getElementById("cancelSaleEditBtn").classList.add("hidden");
-      updateSaleStockAvailCard();
+    function parseSaleDate(sale) {
+      if (sale?.createdAt) { const dt = new Date(sale.createdAt); if (!Number.isNaN(dt.getTime())) return dt; }
+      return null;
+    }
+    function isSameDay(sale, targetDate = new Date()) {
+      const dt = parseSaleDate(sale);
+      if (!dt) return sale?.day === targetDate.toLocaleDateString("ar");
+      return dt.getFullYear() === targetDate.getFullYear() && dt.getMonth() === targetDate.getMonth() && dt.getDate() === targetDate.getDate();
+    }
+    function isSaleInRange(sale, fromStr, toStr) {
+      if (!fromStr && !toStr) return true;
+      const dt = parseSaleDate(sale);
+      if (!dt) return false;
+      const t = dt.getTime();
+      if (fromStr && t < new Date(fromStr + "T00:00:00").getTime()) return false;
+      if (toStr && t > new Date(toStr + "T23:59:59.999").getTime()) return false;
+      return true;
+    }
+    function calcSaleProfit(s) {
+      const total = Number(s.total ?? s.price ?? 0);
+      const qty = Number(s.qty || 1);
+      const cost = Number(s.cost || 0);
+      return s.freeItem ? total : total - cost * qty;
     }
 
-    function startEditSale(idx) {
-      const sale = getSales()[idx];
-      if (!sale) return;
-      editingSaleIndex = idx;
-      switchTab("sell");
-      const stock = getStock();
-      const matchedStockIdx = !sale.freeItem ? stock.findIndex((i) => normName(i.name) === normName(sale.name)) : -1;
-      document.getElementById("saleStockSelect").value = matchedStockIdx >= 0 ? String(matchedStockIdx) : "";
-      updateSaleStockAvailCard();
-      document.getElementById("itemName").value = sale.name || "";
-      document.getElementById("itemQty").value = Math.max(1, Number(sale.qty || 1));
-      const qty = Math.max(1, Number(sale.qty || 1));
-      const total = Number(sale.total ?? sale.price ?? 0);
-      document.getElementById("itemPrice").value = Number(sale.price ?? total / qty).toFixed(2);
-      document.getElementById("saleFormTitle").textContent = "تعديل الفاتورة";
-      document.getElementById("saleSubmitBtn").textContent = "حفظ تعديل الفاتورة";
-      document.getElementById("cancelSaleEditBtn").classList.remove("hidden");
-      document.getElementById("itemName").focus();
+    function resetStockForm() {
+      editingStockIndex = null;
+      document.getElementById("stockForm").reset();
+      document.getElementById("stockQty").value = 1;
+      document.getElementById("stockFormTitle").textContent = "إضافة منتج إلى المخزن";
+      document.getElementById("stockSubmitBtn").textContent = "حفظ في المخزن";
+      document.getElementById("cancelStockEditBtn").classList.add("hidden");
     }
 
-    async function deleteSale(idx) {
-      const sales = getSales();
-      const sale = sales[idx];
-      if (!sale) return;
-      const qty = Math.max(1, Number(sale.qty || 1));
-      const total = Number(sale.total ?? sale.price ?? 0).toFixed(2);
-      const isFromStock = !sale.freeItem;
-      const note = isFromStock ? `سيتم إرجاع الكمية (${qty}) إلى المخزن تلقائياً.` : `خيار «ابحث عن الصنف»، لن يتم تعديل المخزن.`;
-      if (!confirm(`تنبيه قبل الحذف:\nهل أنت متأكد من حذف الفاتورة التالية؟\nالصنف: ${sale.name || "-"}\nالكمية: ${qty}\nالإجمالي: ${total}\n${note}`)) return;
-
-      if (isFromStock) {
-        const stock = getStock();
-        const stockItem = stock.find((i) => normName(i.name) === normName(sale.name));
-        if (stockItem) {
-          stockItem.qty = Number(stockItem.qty || 0) + qty;
-          setStock(stock);
-          scheduleStockSync(stock);
-        } else {
-          alert(`تم حذف الفاتورة، لكن الصنف "${sale.name}" غير موجود حالياً في المخزن لإرجاع الكمية.`);
-        }
-      }
-      if (sale.cloudId) await deleteSaleCloud(sale.cloudId);
-      setSales(sales.filter((_, i) => i !== idx));
-      if (editingSaleIndex === idx) resetSaleForm();
-      renderAll();
+    function resetAccountForm() {
+      editingAccountIndex = null;
+      document.getElementById("accountForm").reset();
+      document.getElementById("accFormTitle").textContent = "الحسابات";
+      document.getElementById("accSubmitBtn").textContent = "إضافة وحفظ في السجل";
+      document.getElementById("cancelAccEditBtn").classList.add("hidden");
+      setAccountTxType("expense");
     }
 
-    function switchTab(tab) {
-      document.querySelectorAll(".tab-section").forEach((el) => el.classList.add("hidden"));
-      document.getElementById("tab-" + tab)?.classList.remove("hidden");
-      document.querySelectorAll("#topNav button[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-      renderAll();
-    }
-
-    function bindSaleRowActions(container) {
-      if (!container) return;
-      container.querySelectorAll("[data-edit-sale]").forEach((btn) => btn.addEventListener("click", () => startEditSale(Number(btn.dataset.editSale))));
-      container.querySelectorAll("[data-del-sale]").forEach((btn) => btn.addEventListener("click", () => deleteSale(Number(btn.dataset.delSale))));
+    function setAccountTxType(type) {
+      activeTxType = type === "receipt" ? "receipt" : "expense";
+      document.querySelectorAll("[data-tx-type]").forEach((btn) => btn.classList.toggle("active", btn.dataset.txType === activeTxType));
+      document.getElementById("expenseClauseWrap")?.classList.toggle("hidden", activeTxType !== "expense");
+      document.getElementById("receiptClauseWrap")?.classList.toggle("hidden", activeTxType !== "receipt");
     }
 
     function renderAll() {
@@ -1886,16 +1486,13 @@
       document.getElementById("statTodaySales").textContent = todaySales.toFixed(2);
       document.getElementById("statTodayProfit").textContent = todayProfit.toFixed(2);
       document.getElementById("statTodayInvoices").textContent = todaySalesList.length;
-
       document.getElementById("accVaultBalance").textContent = accountsNet.toFixed(2);
+      document.getElementById("repStockValue").textContent = stockValue.toFixed(2);
+      document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
 
-      // ملخص وجدول المخزن
-      const stockItemsCountEl = document.getElementById("stockItemsCount");
-      const stockTotalCostEl = document.getElementById("stockTotalCost");
-      const stockTotalValueEl = document.getElementById("stockTotalValue");
-      if (stockItemsCountEl) stockItemsCountEl.textContent = String(stock.length);
-      if (stockTotalCostEl) stockTotalCostEl.textContent = stockCost.toFixed(2);
-      if (stockTotalValueEl) stockTotalValueEl.textContent = stockValue.toFixed(2);
+      document.getElementById("stockItemsCount").textContent = String(stock.length);
+      document.getElementById("stockTotalCost").textContent = stockCost.toFixed(2);
+      document.getElementById("stockTotalValue").textContent = stockValue.toFixed(2);
 
       const stockTableBody = document.getElementById("stockTableBody");
       if (stockTableBody) {
@@ -1905,106 +1502,85 @@
               <td>${Number(item.qty || 0)}</td>
               <td>${Number(item.cost || 0).toFixed(2)}</td>
               <td>${Number(item.price || 0).toFixed(2)}</td>
-              <td>
-                <div class="actions">
-                  <button class="edit" data-edit-stock="${idx}" type="button">تعديل</button>
-                  <button class="danger" data-del-stock="${idx}" type="button">حذف</button>
-                </div>
-              </td>
+              <td><div class="actions">
+                <button class="edit" data-edit-stock="${idx}" type="button">تعديل</button>
+                <button class="danger" data-del-stock="${idx}" type="button">حذف</button>
+              </div></td>
             </tr>`).join("")
           : `<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد منتجات في المخزن بعد.</td></tr>`;
 
-        stockTableBody.querySelectorAll("[data-edit-stock]").forEach((btn) =>
-          btn.addEventListener("click", () => startEditStock(Number(btn.dataset.editStock)))
-        );
-        stockTableBody.querySelectorAll("[data-del-stock]").forEach((btn) =>
-          btn.addEventListener("click", () => deleteStockItem(Number(btn.dataset.delStock)))
-        );
+        stockTableBody.querySelectorAll("[data-edit-stock]").forEach((btn) => btn.addEventListener("click", () => {
+          const item = stock[Number(btn.dataset.editStock)];
+          if (!item) return;
+          editingStockIndex = Number(btn.dataset.editStock);
+          document.getElementById("stockName").value = item.name;
+          document.getElementById("stockQty").value = item.qty;
+          document.getElementById("stockCost").value = Number(item.cost || 0).toFixed(2);
+          document.getElementById("stockPrice").value = Number(item.price || 0).toFixed(2);
+          document.getElementById("stockFormTitle").textContent = "تعديل منتج في المخزن";
+          document.getElementById("stockSubmitBtn").textContent = "حفظ التعديل";
+          document.getElementById("cancelStockEditBtn").classList.remove("hidden");
+        }));
+
+        stockTableBody.querySelectorAll("[data-del-stock]").forEach((btn) => btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.delStock);
+          const item = stock[idx];
+          if (!item || !confirm(`حذف "${item.name}" من المخزن؟`)) return;
+          const next = stock.filter((_, i) => i !== idx);
+          setStock(next);
+          scheduleStockSync(next);
+          renderAll();
+        }));
       }
 
-      // حساب أرصدة الحسابات (رصيد / داين / مديون) مع تعديل وحذف وإشعار
       const balancesMap = new Map();
       accounts.forEach((a) => {
-        const name = String(a.accountName || "").trim();
-        if (!name) return;
-        const amt = Number(a.amount || 0);
-        const signed = a.type === "receipt" ? amt : -amt;
-        balancesMap.set(name, (balancesMap.get(name) || 0) + signed);
+        const n = String(a.accountName || "").trim();
+        if (!n) return;
+        balancesMap.set(n, (balancesMap.get(n) || 0) + (a.type === "receipt" ? Number(a.amount || 0) : -Number(a.amount || 0)));
       });
-
       const balancesBody = document.getElementById("accountBalancesBody");
       if (balancesBody) {
         const rows = [...balancesMap.entries()];
         balancesBody.innerHTML = rows.length
           ? rows.map(([name, bal]) => {
-              const statusClass = bal > 0 ? "status-debtor" : bal < 0 ? "status-creditor" : "status-zero";
-              const statusLabel = bal > 0 ? "مديون" : bal < 0 ? "داين" : "متوازن";
-              return `<tr>
-                <td><strong>${esc(name)}</strong></td>
-                <td class="${statusClass}">${bal.toFixed(2)}</td>
-                <td><span class="${statusClass}">${statusLabel}</span></td>
-                <td>
-                  <div class="actions">
-                    <button class="edit" data-edit-bal="${esc(name)}" type="button">تعديل</button>
-                    <button class="danger" data-del-bal="${esc(name)}" data-bal-val="${bal}" data-bal-status="${esc(statusLabel)}" type="button">حذف</button>
-                  </div>
-                </td>
-              </tr>`;
+              const cls = bal > 0 ? "status-debtor" : bal < 0 ? "status-creditor" : "status-zero";
+              const lbl = bal > 0 ? "مديون" : bal < 0 ? "داين" : "متوازن";
+              return `<tr><td><strong>${esc(name)}</strong></td><td class="${cls}">${bal.toFixed(2)}</td><td><span class="${cls}">${lbl}</span></td><td></td></tr>`;
             }).join("")
           : `<tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد أرصدة مسجلة بعد.</td></tr>`;
-
-        balancesBody.querySelectorAll("[data-edit-bal]").forEach((btn) =>
-          btn.addEventListener("click", () => startEditAccountByName(btn.dataset.editBal || ""))
-        );
-        balancesBody.querySelectorAll("[data-del-bal]").forEach((btn) =>
-          btn.addEventListener("click", () =>
-            deleteAccountByName(
-              btn.dataset.delBal || "",
-              Number(btn.dataset.balVal || 0),
-              btn.dataset.balStatus || ""
-            )
-          )
-        );
       }
 
-      const repStockValueEl = document.getElementById("repStockValue");
-      const repStockCostEl = document.getElementById("repStockCost");
-      if (repStockValueEl) repStockValueEl.textContent = stockValue.toFixed(2);
-      if (repStockCostEl) repStockCostEl.textContent = stockCost.toFixed(2);
-
-      const printSelect = document.getElementById("printInvoiceSelect");
-      if (printSelect) {
-        const prevPrint = printSelect.value;
-        printSelect.innerHTML =
-          '<option value="">اختر الفاتورة المراد طباعتها</option>' +
-          sales.map((s, idx) => `<option value="${idx}">#${idx + 1} - ${esc(s.name)} (${Number(s.total ?? s.price ?? 0).toFixed(2)}) - ${esc(s.date || "")}</option>`).join("");
-        if (prevPrint && sales[Number(prevPrint)]) printSelect.value = prevPrint;
-      }
-
-      const { rows: filteredSales, totalQty: rangeQtyTotal, totalAmount: rangeSalesTotal, totalProfit: rangeProfitTotal } = getFilteredSalesReportData();
-      document.getElementById("rangeSales").textContent = rangeSalesTotal.toFixed(2);
-      document.getElementById("rangeProfit").textContent = rangeProfitTotal.toFixed(2);
-      document.getElementById("rangeCount").textContent = filteredSales.length;
-      document.getElementById("reportTotalQty").textContent = rangeQtyTotal;
-      document.getElementById("reportTotalAmount").textContent = rangeSalesTotal.toFixed(2);
-      document.getElementById("reportTotalProfit").textContent = rangeProfitTotal.toFixed(2);
-
-      const summaryEl = document.getElementById("rangeSummaryText");
-      if (summaryEl) {
-        summaryEl.textContent = (!activeDateFrom && !activeDateTo)
-          ? "يتم عرض جميع السجلات."
-          : `مبيعات الفترة من (${activeDateFrom || "البداية"}) إلى (${activeDateTo || "النهاية"}): ${rangeSalesTotal.toFixed(2)}`;
-      }
+      const filtered = sales.map((s, idx) => ({ sale: s, idx })).filter(({ sale }) => isSaleInRange(sale, activeDateFrom, activeDateTo));
+      const rQty = filtered.reduce((sum, { sale }) => sum + Number(sale.qty || 1), 0);
+      const rAmt = filtered.reduce((sum, { sale }) => sum + Number(sale.total ?? sale.price ?? 0), 0);
+      const rPrf = filtered.reduce((sum, { sale }) => sum + calcSaleProfit(sale), 0);
+      document.getElementById("rangeSales").textContent = rAmt.toFixed(2);
+      document.getElementById("rangeProfit").textContent = rPrf.toFixed(2);
+      document.getElementById("rangeCount").textContent = filtered.length;
+      document.getElementById("reportTotalQty").textContent = rQty;
+      document.getElementById("reportTotalAmount").textContent = rAmt.toFixed(2);
+      document.getElementById("reportTotalProfit").textContent = rPrf.toFixed(2);
 
       const reportSalesBody = document.getElementById("reportSalesBody");
       if (reportSalesBody) {
-        reportSalesBody.innerHTML = filteredSales.map(({ sale: s, idx }) => {
+        reportSalesBody.innerHTML = filtered.map(({ sale: s, idx }) => {
           const total = Number(s.total ?? s.price ?? 0);
-          const qty = Number(s.qty || 1);
-          const profit = calcSaleProfit(s);
-          return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "ابحث عن الصنف" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`;
+          return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "ابحث عن الصنف" : "مخزن"}</td><td>${Number(s.qty || 1)}</td><td>${total.toFixed(2)}</td><td>${calcSaleProfit(s).toFixed(2)}</td><td>${esc(s.date)}</td><td><button class="danger" data-del-sale="${idx}" type="button">حذف</button></td></tr>`;
         }).join("");
-        bindSaleRowActions(reportSalesBody);
+        reportSalesBody.querySelectorAll("[data-del-sale]").forEach((btn) => btn.addEventListener("click", async () => {
+          const idx = Number(btn.dataset.delSale);
+          const sale = sales[idx];
+          if (!sale || !confirm("حذف الفاتورة؟")) return;
+          if (!sale.freeItem) {
+            const st = getStock();
+            const found = st.find((i) => normName(i.name) === normName(sale.name));
+            if (found) { found.qty = Number(found.qty || 0) + Number(sale.qty || 1); setStock(st); scheduleStockSync(st); }
+          }
+          if (sale.cloudId) await deleteSaleCloud(sale.cloudId);
+          setSales(sales.filter((_, i) => i !== idx));
+          renderAll();
+        }));
       }
 
       const select = document.getElementById("saleStockSelect");
@@ -2012,27 +1588,13 @@
       select.innerHTML = '<option value="">ابحث عن الصنف</option>' + stock.map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`).join("");
       if (prev && stock[Number(prev)]) select.value = prev;
       updateSaleStockAvailCard();
+
+      const printSelect = document.getElementById("printInvoiceSelect");
+      if (printSelect) {
+        printSelect.innerHTML = '<option value="">اختر الفاتورة المراد طباعتها</option>' +
+          sales.map((s, idx) => `<option value="${idx}">#${idx + 1} - ${esc(s.name)} (${Number(s.total ?? s.price ?? 0).toFixed(2)})</option>`).join("");
+      }
     }
-
-    // أحداث نموذج المخزن
-    document.getElementById("cancelStockEditBtn")?.addEventListener("click", resetStockForm);
-
-    document.getElementById("stockName")?.addEventListener("input", () => {
-      renderProductPopover("stockName", "stockNamePopover", (item) => {
-        document.getElementById("stockName").value = item.name || "";
-        document.getElementById("stockCost").value = Number(item.cost || 0).toFixed(2);
-        document.getElementById("stockPrice").value = Number(item.price || 0).toFixed(2);
-      });
-    });
-
-    document.getElementById("itemName")?.addEventListener("input", () => {
-      renderProductPopover("itemName", "saleNamePopover", (item, idx) => {
-        document.getElementById("saleStockSelect").value = String(idx);
-        document.getElementById("itemName").value = item.name || "";
-        document.getElementById("itemPrice").value = Number(item.price || 0).toFixed(2);
-        updateSaleStockAvailCard();
-      });
-    });
 
     document.getElementById("stockForm").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -2040,211 +1602,74 @@
       const qty = Math.max(0, Number(document.getElementById("stockQty").value || 0));
       const cost = Number(document.getElementById("stockCost").value);
       const price = Number(document.getElementById("stockPrice").value);
-      if (!name || Number.isNaN(cost) || cost < 0 || Number.isNaN(price) || price < 0) {
-        return alert("يرجى إدخال اسم المنتج والكمية وسعر الشراء وسعر البيع بشكل صحيح.");
-      }
+      if (!name || Number.isNaN(cost) || Number.isNaN(price)) return;
 
       let stock = getStock();
-
       if (editingStockIndex !== null && stock[editingStockIndex]) {
         stock[editingStockIndex] = { name, qty, cost, price };
         stock = mergeDuplicateStock(stock);
       } else {
-        const existingIdx = stock.findIndex((i) => normName(i.name) === normName(name));
-        if (existingIdx >= 0) {
-          const existing = stock[existingIdx];
-          const oldQty = Math.max(0, Number(existing.qty || 0));
-          const oldCost = Math.max(0, Number(existing.cost || 0));
+        const idx = stock.findIndex((i) => normName(i.name) === normName(name));
+        if (idx >= 0) {
+          const ex = stock[idx];
+          const oldQty = Number(ex.qty || 0);
+          const oldCost = Number(ex.cost || 0);
           const totalQty = oldQty + qty;
-          const avgCost = totalQty > 0 ? (oldQty * oldCost + qty * cost) / totalQty : cost;
-          stock[existingIdx] = {
-            ...existing,
-            name: existing.name || name,
-            qty: totalQty,
-            cost: avgCost,
-            price: price > 0 ? price : Number(existing.price || 0)
-          };
+          stock[idx] = { ...ex, qty: totalQty, cost: totalQty > 0 ? (oldQty * oldCost + qty * cost) / totalQty : cost, price: price > 0 ? price : Number(ex.price || 0) };
         } else {
           stock.unshift({ name, qty, cost, price });
         }
       }
-
       setStock(stock);
       scheduleStockSync(stock);
       resetStockForm();
       renderAll();
     });
 
-    document.querySelectorAll("[data-tx-type]").forEach((btn) => {
-      btn.addEventListener("click", () => setAccountTxType(btn.dataset.txType));
-    });
-
-    document.getElementById("cancelAccEditBtn")?.addEventListener("click", resetAccountForm);
-
-    document.getElementById("accName")?.addEventListener("focus", () => renderAccPopover(true));
-    document.getElementById("accName")?.addEventListener("input", () => renderAccPopover(false));
+    document.getElementById("cancelStockEditBtn")?.addEventListener("click", resetStockForm);
+    document.getElementById("stockName")?.addEventListener("input", () => renderProductPopover("stockName", "stockNamePopover", (item) => {
+      document.getElementById("stockName").value = item.name;
+      document.getElementById("stockCost").value = Number(item.cost || 0).toFixed(2);
+      document.getElementById("stockPrice").value = Number(item.price || 0).toFixed(2);
+    }));
+    document.getElementById("itemName")?.addEventListener("input", () => renderProductPopover("itemName", "saleNamePopover", (item, idx) => {
+      document.getElementById("saleStockSelect").value = String(idx);
+      document.getElementById("itemName").value = item.name;
+      document.getElementById("itemPrice").value = Number(item.price || 0).toFixed(2);
+      updateSaleStockAvailCard();
+    }));
     document.addEventListener("click", (e) => {
       if (!e.target.closest(".acc-field-wrap")) {
-        document.getElementById("accNamePopover")?.classList.add("hidden");
-        document.getElementById("stockNamePopover")?.classList.add("hidden");
-        document.getElementById("saleNamePopover")?.classList.add("hidden");
+        document.querySelectorAll(".acc-popover").forEach((p) => p.classList.add("hidden"));
       }
     });
 
+    document.querySelectorAll("[data-tx-type]").forEach((btn) => btn.addEventListener("click", () => setAccountTxType(btn.dataset.txType)));
     document.getElementById("accountForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const amount = Number(document.getElementById("accAmount").value);
       const accountName = document.getElementById("accName").value.trim();
-      const clause = activeTxType === "receipt"
-        ? document.getElementById("receiptClause").value
-        : document.getElementById("expenseClause").value;
+      const clause = activeTxType === "receipt" ? document.getElementById("receiptClause").value : document.getElementById("expenseClause").value;
       const note = document.getElementById("accNote").value.trim();
-
-      if (!accountName || Number.isNaN(amount) || amount <= 0) {
-        return alert("يرجى إدخال اسم الحساب ومبلغ صحيح أكبر من الصفر.");
-      }
-
-      const accounts = getAccounts();
-
-      if (editingAccountIndex !== null && accounts[editingAccountIndex]) {
-        const old = accounts[editingAccountIndex];
-        const updated = { ...old, type: activeTxType, accountName, clause, amount, note };
-        accounts[editingAccountIndex] = updated;
-        setAccounts(accounts);
-        if (old.cloudId) {
-          await updateAccountCloud(old.cloudId, updated);
-        } else {
-          const id = await addAccountCloud(updated);
-          if (id) {
-            updated.cloudId = id;
-            setAccounts(accounts);
-          }
-        }
-        resetAccountForm();
-        renderAll();
-        return;
-      }
-
+      if (!accountName || amount <= 0) return;
       const now = new Date();
-      const entry = {
-        type: activeTxType,
-        accountName,
-        clause,
-        amount,
-        note,
-        createdAt: now.toISOString(),
-        date: now.toLocaleString("ar")
-      };
-
+      const entry = { type: activeTxType, accountName, clause, amount, note, createdAt: now.toISOString(), date: now.toLocaleString("ar") };
+      const accounts = getAccounts();
       accounts.unshift(entry);
       setAccounts(accounts);
-
       resetAccountForm();
       renderAll();
-
       const cloudId = await addAccountCloud(entry);
-      if (cloudId) {
-        entry.cloudId = cloudId;
-        setAccounts(accounts);
-      }
+      if (cloudId) { entry.cloudId = cloudId; setAccounts(accounts); }
     });
 
-    document.getElementById("openSettingsModalBtn")?.addEventListener("click", openSettingsModal);
-    document.getElementById("closeSettingsModalBtn")?.addEventListener("click", closeSettingsModal);
-    document.getElementById("settingsModal")?.addEventListener("click", (e) => {
-      if (e.target.id === "settingsModal") closeSettingsModal();
-    });
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeSettingsModal();
-    });
-
-    document.querySelectorAll("[data-theme-mode]").forEach((btn) => {
-      btn.addEventListener("click", () => setThemeMode(btn.dataset.themeMode));
-    });
-
-    document.getElementById("printInvoiceBtn")?.addEventListener("click", printSelectedInvoice);
-
-    document.getElementById("searchRangeBtn")?.addEventListener("click", () => {
-      const fromVal = document.getElementById("dateFromInput").value;
-      const toVal = document.getElementById("dateToInput").value;
-      if (fromVal && toVal && fromVal > toVal) return alert("تاريخ البداية أكبر من تاريخ النهاية.");
-      activeDateFrom = fromVal;
-      activeDateTo = toVal;
-      renderAll();
-    });
-
-    document.getElementById("resetRangeBtn")?.addEventListener("click", () => {
-      activeDateFrom = "";
-      activeDateTo = "";
-      document.getElementById("dateFromInput").value = "";
-      document.getElementById("dateToInput").value = "";
-      renderAll();
-    });
-
-    document.getElementById("printBtn")?.addEventListener("click", () => openReportOutput("print"));
-    document.getElementById("savePdfBtn")?.addEventListener("click", () => openReportOutput("pdf"));
-
-    async function showApp(role, isCloud = false) {
-      document.getElementById("loginView").classList.add("hidden");
-      document.getElementById("appView").classList.remove("hidden");
-      document.getElementById("roleBadge").textContent =
-        isCloud || cloudUid ? "متصل بـ Firebase" : role === "master" ? "دخول الماستر (استعادة)" : "أوفلاين (بيانات مخزّنة)";
-      applySystemName(getSystemName());
-      renderAll();
-      if (isCloud || cloudUid) {
-        await syncFromCloud();
-      } else {
-        setSyncStatus("وضع أوفلاين — تُعرض البيانات المحفوظة محلياً وتُزامن عند عودة النت.");
-      }
-    }
-
-    const togglePassBtn = document.getElementById("togglePassBtn");
-    const passwordInput = document.getElementById("password");
-    if (togglePassBtn && passwordInput) {
-      togglePassBtn.addEventListener("click", () => {
-        const isHidden = passwordInput.type === "password";
-        passwordInput.type = isHidden ? "text" : "password";
-        togglePassBtn.textContent = isHidden ? "🙈" : "👁";
-        togglePassBtn.setAttribute("aria-pressed", String(isHidden));
-        togglePassBtn.setAttribute("aria-label", isHidden ? "إخفاء كلمة المرور" : "إظهار كلمة المرور");
-      });
-    }
-
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const username = document.getElementById("username").value;
-      const password = document.getElementById("password").value;
-      const remember = document.getElementById("rememberMe").checked;
-      const res = await verifyCredentials(username, password);
-      const err = document.getElementById("loginError");
-      if (!res.ok) {
-        err.textContent = res.reason === "locked" ? `تم القفل مؤقتاً لمدة ${LOCK_SECONDS} ثانية بسبب محاولات متكررة.` : "البريد الإلكتروني أو كلمة المرور غير صحيحة";
-        return;
-      }
-      err.textContent = "";
-      saveRememberedCredentials(username, password, remember);
-      const role = res.isMaster ? "master" : res.cloud ? "cloud" : "offline";
-      sessionStorage.setItem(STORAGE_KEYS.auth, role);
-      await showApp(role, res.cloud);
-    });
-
-    document.querySelectorAll("#topNav button[data-tab]").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-    document.getElementById("qtyMinusBtn").addEventListener("click", () => {
-      const input = document.getElementById("itemQty");
-      input.value = Math.max(1, Number(input.value || 1) - 1);
-    });
-    document.getElementById("qtyPlusBtn").addEventListener("click", () => {
-      const input = document.getElementById("itemQty");
-      input.value = Math.max(1, Number(input.value || 1) + 1);
-    });
     document.getElementById("saleStockSelect").addEventListener("change", (e) => {
       const item = e.target.value === "" ? null : getStock()[Number(e.target.value)];
       updateSaleStockAvailCard();
-      if (item) {
-        document.getElementById("itemName").value = item.name;
-        document.getElementById("itemPrice").value = item.price;
-      }
+      if (item) { document.getElementById("itemName").value = item.name; document.getElementById("itemPrice").value = item.price; }
     });
+    document.getElementById("qtyMinusBtn").addEventListener("click", () => { const i = document.getElementById("itemQty"); i.value = Math.max(1, Number(i.value || 1) - 1); });
+    document.getElementById("qtyPlusBtn").addEventListener("click", () => { const i = document.getElementById("itemQty"); i.value = Math.max(1, Number(i.value || 1) + 1); });
 
     document.getElementById("saleForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2253,50 +1678,7 @@
       const qty = Math.max(1, Number(document.getElementById("itemQty").value));
       const price = Number(document.getElementById("itemPrice").value);
       if (!name || Number.isNaN(price)) return;
-
-      const sales = getSales();
       const stock = getStock();
-
-      if (editingSaleIndex !== null && sales[editingSaleIndex]) {
-        const old = sales[editingSaleIndex];
-        const oldQty = Math.max(1, Number(old.qty || 1));
-        const newFreeItem = idxVal === "";
-        let nextCost = Number(old.cost || 0);
-        if (!old.freeItem && newFreeItem) {
-          const oldStockItem = stock.find((i) => normName(i.name) === normName(old.name));
-          if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
-          nextCost = 0;
-        } else if (old.freeItem && !newFreeItem) {
-          const target = stock[Number(idxVal)];
-          if (!target || Number(target.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
-          target.qty = Number(target.qty) - qty;
-          nextCost = Number(target.cost || 0);
-        } else if (!old.freeItem && !newFreeItem) {
-          const oldStockItem = stock.find((i) => normName(i.name) === normName(old.name));
-          const newStockItem = stock[Number(idxVal)];
-          if (oldStockItem && newStockItem && normName(oldStockItem.name) === normName(newStockItem.name)) {
-            const diff = qty - oldQty;
-            if (diff > 0 && Number(newStockItem.qty) < diff) return alert("الكمية غير متوفرة في المخزن.");
-            newStockItem.qty = Number(newStockItem.qty) - diff;
-            nextCost = Number(newStockItem.cost || old.cost || 0);
-          } else {
-            if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
-            if (!newStockItem || Number(newStockItem.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
-            newStockItem.qty = Number(newStockItem.qty) - qty;
-            nextCost = Number(newStockItem.cost || 0);
-          }
-        }
-        setStock(stock);
-        scheduleStockSync(stock);
-        const updatedSale = { ...old, name, qty, price, cost: nextCost, freeItem: newFreeItem, total: qty * price };
-        sales[editingSaleIndex] = updatedSale;
-        setSales(sales);
-        if (old.cloudId) await updateSaleCloud(old.cloudId, updatedSale);
-        resetSaleForm();
-        renderAll();
-        return;
-      }
-
       let unitCost = 0;
       const freeItem = idxVal === "";
       if (!freeItem) {
@@ -2307,140 +1689,109 @@
         setStock(stock);
         scheduleStockSync(stock);
       }
-
       const now = new Date();
-      const newSale = {
-        name, qty, price, cost: unitCost, freeItem, total: qty * price,
-        createdAt: now.toISOString(), day: now.toLocaleDateString("ar"), date: now.toLocaleString("ar")
-      };
+      const newSale = { name, qty, price, cost: unitCost, freeItem, total: qty * price, createdAt: now.toISOString(), day: now.toLocaleDateString("ar"), date: now.toLocaleString("ar") };
+      const sales = getSales();
       sales.unshift(newSale);
       setSales(sales);
-      resetSaleForm();
+      document.getElementById("saleForm").reset();
+      document.getElementById("itemQty").value = 1;
+      updateSaleStockAvailCard();
       renderAll();
       const cloudId = await addSaleCloud(newSale);
-      if (cloudId) {
-        newSale.cloudId = cloudId;
-        setSales(sales);
-      }
+      if (cloudId) { newSale.cloudId = cloudId; setSales(sales); }
     });
 
-    document.getElementById("cancelSaleEditBtn").addEventListener("click", resetSaleForm);
+    document.querySelectorAll("#topNav button[data-tab]").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.getElementById("openSettingsModalBtn")?.addEventListener("click", openSettingsModal);
+    document.getElementById("closeSettingsModalBtn")?.addEventListener("click", closeSettingsModal);
+    document.getElementById("settingsModal")?.addEventListener("click", (e) => { if (e.target.id === "settingsModal") closeSettingsModal(); });
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeSettingsModal(); closeSwitcherModal(); } });
+    document.querySelectorAll("[data-theme-mode]").forEach((btn) => btn.addEventListener("click", () => setThemeMode(btn.dataset.themeMode)));
 
-    document.getElementById("shopNameInput").addEventListener("input", (e) => {
-      const name = e.target.value;
-      localStorage.setItem(STORAGE_KEYS.shopName, name.trim() || "عالم التقنية");
-      document.getElementById("shopTitle").textContent = name.trim() || "عالم التقنية";
-      document.title = name.trim() || "عالم التقنية";
-      scheduleShopSync(name.trim() || "عالم التقنية");
+    document.getElementById("searchRangeBtn")?.addEventListener("click", () => {
+      activeDateFrom = document.getElementById("dateFromInput").value;
+      activeDateTo = document.getElementById("dateToInput").value;
+      renderAll();
     });
+    document.getElementById("resetRangeBtn")?.addEventListener("click", () => {
+      activeDateFrom = ""; activeDateTo = "";
+      document.getElementById("dateFromInput").value = ""; document.getElementById("dateToInput").value = "";
+      renderAll();
+    });
+    document.getElementById("printBtn")?.addEventListener("click", () => window.print());
+    document.getElementById("savePdfBtn")?.addEventListener("click", () => window.print());
 
-    document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
+    document.getElementById("saveSettingsBtn")?.addEventListener("click", async () => {
       const name = document.getElementById("shopNameInput").value.trim() || "عالم التقنية";
-      const newPass = document.getElementById("shopPassInput").value.trim();
       localStorage.setItem(STORAGE_KEYS.shopName, name);
       applySystemName(name);
       await saveShopMetaCloud(name);
-      if (newPass) {
-        localStorage.setItem(STORAGE_KEYS.shopPass, newPass);
-        document.getElementById("shopPassInput").value = "";
-      }
-      alert("تم حفظ إعدادات المنظومة.");
+      alert("تم حفظ الإعدادات.");
     });
-
-    document.getElementById("syncNowBtn").addEventListener("click", async () => {
-      if (!cloudUid) return alert("سجّل الدخول ببريد إلكتروني مسجل في Firebase للمزامنة السحابية.");
-      await saveShopMetaCloud(getSystemName());
+    document.getElementById("syncNowBtn")?.addEventListener("click", async () => {
+      if (!cloudUid) return alert("سجّل الدخول ببريد إلكتروني للمزامنة.");
       await pushStockCloud(getStock());
       await syncFromCloud();
-      alert("تمت المزامنة مع Firebase.");
+      alert("تمت المزامنة.");
     });
-
-    document.getElementById("exportBtn").addEventListener("click", () => {
-      const payload = { shopName: getSystemName(), sales: getSales(), stock: getStock(), accounts: getAccounts(), exportedAt: new Date().toISOString() };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "shop-backup.json";
-      a.click();
-      URL.revokeObjectURL(url);
+    document.getElementById("exportBtn")?.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({ shopName: getSystemName(), sales: getSales(), stock: getStock(), accounts: getAccounts() }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "shop-backup.json"; a.click();
     });
-
-    document.getElementById("importFile").addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const data = JSON.parse(await file.text());
-        if (data.shopName) {
-          localStorage.setItem(STORAGE_KEYS.shopName, String(data.shopName));
-          await saveShopMetaCloud(String(data.shopName));
-        }
-        if (Array.isArray(data.sales)) setSales(data.sales);
-        if (Array.isArray(data.stock)) {
-          const merged = mergeDuplicateStock(data.stock);
-          setStock(merged);
-          await pushStockCloud(merged);
-        }
-        if (Array.isArray(data.accounts)) setAccounts(data.accounts);
-        applySystemName(getSystemName());
-        resetSaleForm();
-        resetStockForm();
-        resetAccountForm();
-        renderAll();
-        alert("تم استيراد النسخة الاحتياطية.");
-      } catch {
-        alert("ملف النسخة الاحتياطية غير صالح.");
-      } finally {
-        e.target.value = "";
-      }
+    document.getElementById("importFile")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0]; if (!file) return;
+      const data = JSON.parse(await file.text());
+      if (Array.isArray(data.sales)) setSales(data.sales);
+      if (Array.isArray(data.stock)) { const m = mergeDuplicateStock(data.stock); setStock(m); await pushStockCloud(m); }
+      if (Array.isArray(data.accounts)) setAccounts(data.accounts);
+      renderAll();
     });
-
     document.getElementById("updateAppBtn")?.addEventListener("click", async () => {
-      if ("serviceWorker" in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.update().catch(() => {})));
-      }
-      if ("caches" in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
-      }
-      const url = new URL(location.href);
-      url.searchParams.set("v", String(Date.now()));
-      location.replace(url.toString());
+      if ("caches" in window) { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); }
+      location.replace(location.pathname + "?v=" + Date.now());
     });
-
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
+    document.getElementById("logoutBtn")?.addEventListener("click", async () => {
       stopCloudListeners();
       if (auth.currentUser) await signOut(auth).catch(() => {});
-      cloudUid = null;
-      if (passwordInput) passwordInput.type = "password";
-      if (togglePassBtn) {
-        togglePassBtn.textContent = "👁";
-        togglePassBtn.setAttribute("aria-pressed", "false");
-        togglePassBtn.setAttribute("aria-label", "إظهار كلمة المرور");
-      }
       sessionStorage.removeItem(STORAGE_KEYS.auth);
       location.reload();
     });
 
-    window.addEventListener("online", async () => {
-      if (!cloudUid) return;
-      if (pendingStockCloud) await pushStockCloud(getStock());
-      await syncFromCloud();
+    const togglePassBtn = document.getElementById("togglePassBtn");
+    const passwordInput = document.getElementById("password");
+    togglePassBtn?.addEventListener("click", () => {
+      const h = passwordInput.type === "password";
+      passwordInput.type = h ? "text" : "password";
+      togglePassBtn.textContent = h ? "🙈" : "👁";
     });
 
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/Shop/sw.js").catch(() => {});
-      });
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("username").value;
+      const password = document.getElementById("password").value;
+      const remember = document.getElementById("rememberMe").checked;
+      const res = await verifyCredentials(username, password);
+      const err = document.getElementById("loginError");
+      if (!res.ok) { err.textContent = res.reason === "locked" ? "تم القفل مؤقتاً." : "بيانات الدخول غير صحيحة"; return; }
+      err.textContent = "";
+      saveRememberedCredentials(username, password, remember);
+      const role = res.isMaster ? "master" : res.cloud ? "cloud" : "offline";
+      sessionStorage.setItem(STORAGE_KEYS.auth, role);
+      await showApp(role, res.cloud);
+    });
+
+    async function showApp(role, isCloud = false) {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      document.getElementById("roleBadge").textContent = isCloud || cloudUid ? "متصل بـ Firebase" : role === "master" ? "دخول الماستر" : "أوفلاين";
+      applySystemName(getSystemName());
+      renderAll();
+      if (isCloud || cloudUid) await syncFromCloud();
     }
 
     onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        cloudUid = user.uid;
-        sessionStorage.setItem(STORAGE_KEYS.auth, "cloud");
-        await showApp("cloud", true);
-      }
+      if (user) { cloudUid = user.uid; sessionStorage.setItem(STORAGE_KEYS.auth, "cloud"); await showApp("cloud", true); }
     });
 
     setAccountTxType("expense");
@@ -2451,24 +1802,5 @@
     const activeRole = sessionStorage.getItem(STORAGE_KEYS.auth);
     if (activeRole) showApp(activeRole, activeRole === "cloud");
   </script>
-  
-  <script>
-(() => {
-  const home = document.querySelector("#tab-home .card");
-  const title = document.getElementById("shopTitle");
-  if (!home || !title) return;
-  const box = document.createElement("div");
-  box.style.cssText = "background:rgba(52,211,153,.15);border-radius:12px;padding:14px;margin-bottom:14px";
-  const head = document.createElement("strong");
-  head.style.color = "var(--accent)";
-  const text = document.createElement("div");
-  text.textContent = "نتمنى لك يوماً موفقاً ومبيعات مباركة.";
-  box.append(head, text);
-  home.prepend(box);
-  const show = () => head.textContent = "أهلاً بك في " + title.textContent + " 👋";
-  new MutationObserver(show).observe(title, { childList: true });
-  show();
-})();
-</script>
 </body>
 </html>
