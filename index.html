@@ -349,9 +349,6 @@
         <div class="card">
           <h3 style="margin:0 0 8px;">التقارير</h3>
           <div class="grid">
-            <div class="stat"><div>مبيعات اليوم</div><div class="num" id="repToday">0.00</div></div>
-            <div class="stat"><div>ربح اليوم</div><div class="num" id="repTodayProfit">0.00</div></div>
-            <div class="stat"><div>الخزينة</div><div class="num" id="repVault">0.00</div></div>
             <div class="stat"><div>قيمة المخزون (سعر البيع)</div><div class="num" id="repStockValue">0.00</div></div>
             <div class="stat"><div>تكلفة المخزون (سعر الشراء)</div><div class="num" id="repStockCost">0.00</div></div>
           </div>
@@ -1199,11 +1196,10 @@
       document.getElementById("statTodayProfit").textContent = todayProfit.toFixed(2);
       document.getElementById("statTodayInvoices").textContent = todaySalesList.length;
 
-      document.getElementById("repToday").textContent = todaySales.toFixed(2);
-      document.getElementById("repTodayProfit").textContent = todayProfit.toFixed(2);
-      document.getElementById("repVault").textContent = vaultTotal.toFixed(2);
-      document.getElementById("repStockValue").textContent = stockValue.toFixed(2);
-      document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
+      const repStockValueEl = document.getElementById("repStockValue");
+      const repStockCostEl = document.getElementById("repStockCost");
+      if (repStockValueEl) repStockValueEl.textContent = stockValue.toFixed(2);
+      if (repStockCostEl) repStockCostEl.textContent = stockCost.toFixed(2);
 
       const printSelect = document.getElementById("printInvoiceSelect");
       if (printSelect) {
