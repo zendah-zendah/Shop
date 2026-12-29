@@ -4,151 +4,366 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>منظومة المبيعات</title>
+
+<!-- أيقونة التطبيق على شاشة الآيفون وأندرويد -->
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+
+<!-- فتح المنظومة كتطبيق مستقل بدون شريط Safari -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="منظومة المبيعات">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#101a16">
+
 <style>
-:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#eff3f1;--card:#fff;--ink:#15251f;--line:#c8d6cf;--main:#146c4c;--on:#fff;color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a16;--card:#1a2822;--ink:#e5efea;--line:#30453b;--main:#5fd0a2;--on:#06251a;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#101a16;--card:#1a2822;--ink:#e5efea;--line:#30453b;--main:#5fd0a2;--on:#06251a;color-scheme:dark}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#eff3f1;--card:#fff;--ink:#15251f;--muted:#5a6e65;--line:#c8d6cf;--main:#146c4c;--on:#fff;--danger:#c93b3b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a16;--card:#1a2822;--ink:#e5efea;--muted:#9ab0a6;--line:#30453b;--main:#5fd0a2;--on:#06251a;--danger:#ff6b6b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a16;--card:#1a2822;--ink:#e5efea;--muted:#9ab0a6;--line:#30453b;--main:#5fd0a2;--on:#06251a;--danger:#ff6b6b;color-scheme:dark}
 *{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
-main{max-width:560px;margin:auto;padding:12px}
-nav{display:flex;gap:6px}
-nav button{flex:1}
-button,input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
-input{width:100%;min-width:0;margin-top:8px}
-button{cursor:pointer}
-.main,nav button[aria-pressed=true]{background:var(--main);color:var(--on);border-color:var(--main)}
-.wide{width:100%;margin-top:8px}
-.item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);padding:10px;border-radius:8px;margin-top:8px}
-#msg{min-height:1.6em;margin:8px 0}
-h2{font-size:1.1rem}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif;line-height:1.45}
+main{max-width:560px;margin:auto;padding:12px 12px 28px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand img{width:40px;height:40px;border-radius:10px;object-fit:cover;border:1px solid var(--line);background:var(--card)}
+.brand h1{margin:0;font-size:1.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-actions{display:flex;gap:6px;flex-shrink:0}
+#themeBtn,#logoutBtn{padding:8px 10px;font-size:0.9rem;border-radius:10px}
+nav{display:flex;gap:6px;margin-bottom:8px}
+nav button{flex:1;padding:10px 6px;font-weight:600;border-radius:10px}
+button,input,select{font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input,select{width:100%;min-width:0;margin-top:6px}
+label{display:block;margin-top:10px;font-size:0.92rem;color:var(--muted)}
+button{cursor:pointer;transition:opacity .15s}
+button:active{opacity:.8}
+.main,nav button[aria-pressed=true]{background:var(--main);color:var(--on);border-color:var(--main);font-weight:600}
+.danger{color:var(--danger);border-color:var(--danger)}
+.wide{width:100%;margin-top:10px}
+.row-btns{display:flex;gap:6px;margin-top:8px}
+.row-btns button{flex:1}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.item-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.item-actions input{margin-top:0;text-align:center;padding:6px}
+#drv{font-size:0.82rem;color:var(--muted);min-height:1.2em}
+#msg,#loginMsg{min-height:1.5em;margin:6px 0;font-weight:600;color:var(--main)}
+#loginMsg{color:var(--danger)}
+h2{font-size:1.05rem;margin:16px 0 6px}
+details.item{display:block}
+details.item summary{cursor:pointer;font-weight:600;padding:2px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.stat-box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.stat-box .lbl{font-size:0.8rem;color:var(--muted)}
+.stat-box .val{font-size:1.15rem;font-weight:700;margin-top:4px;color:var(--main)}
+.sep{border:0;border-top:1px solid var(--line);margin:16px 0}
 </style>
 </head>
 <body>
 <main>
-<h1 id="title">منظومة المبيعات</h1>
-<nav><button data-t="sell">البيع</button><button data-t="stock">المنتجات</button><button data-t="report">التقارير</button><button data-t="settings">الإعدادات</button></nav>
-<div id="drv"></div>
-<div id="msg" aria-live="polite"></div>
+  <div class="topbar">
+    <div class="brand">
+      <img src="icon.png" alt="شعار" onerror="this.style.display='none'">
+      <h1 id="title">منظومة المبيعات</h1>
+    </div>
+    <div class="top-actions">
+      <button id="themeBtn" aria-label="تغيير المظهر">🌓</button>
+      <button id="logoutBtn" hidden>خروج</button>
+    </div>
+  </div>
 
-<section id="sell">
-<input id="q" placeholder="ابحث عن منتج">
-<div id="pick"></div>
-<h2 id="inv">الفاتورة</h2>
-<div id="cart"></div>
-<label>تاريخ سابق (اتركه فارغاً لليوم)<input id="day" type="date"></label>
-<button id="pay" class="main wide">إتمام البيع</button>
-</section>
+  <!-- شاشة الدخول -->
+  <section id="loginBox" class="card">
+    <h2 style="margin-top:0">تسجيل الدخول</h2>
+    <label>اسم المستخدم<input id="loginUser" autocomplete="username" placeholder="admin"></label>
+    <label>كلمة المرور<input id="loginPass" type="password" autocomplete="current-password" placeholder="••••"></label>
+    <div id="loginMsg" aria-live="polite"></div>
+    <button id="loginBtn" class="main wide">دخول</button>
+  </section>
 
-<section id="settings" hidden><label>اسم المحل<input id="shop"></label><button id="saveShop" class="main wide">حفظ</button><button id="drive" class="wide">إرسال نسخة إلى Google Drive</button><label>معرّف Google (Client ID)<input id="cid" dir="ltr"></label><button id="link" class="main wide">ربط حساب Google والحفظ التلقائي</button></section>
+  <!-- محتوى المنظومة بعد الدخول -->
+  <div id="appBox" hidden>
+    <nav>
+      <button data-t="sell">البيع</button>
+      <button data-t="stock">المنتجات</button>
+      <button data-t="report">التقارير</button>
+      <button data-t="settings">الإعدادات</button>
+    </nav>
 
-<section id="stock" hidden>
-<input id="name" placeholder="اسم المنتج">
-<input id="cost" type="number" inputmode="decimal" placeholder="سعر الشراء">
-<input id="price" type="number" inputmode="decimal" placeholder="سعر البيع">
-<input id="qty" type="number" inputmode="numeric" placeholder="الكمية">
-<button id="save" class="main wide">حفظ المنتج</button>
-<div id="products"></div>
-</section>
+    <div id="drv"></div>
+    <div id="msg" aria-live="polite"></div>
 
-<section id="report" hidden><button id="today">اليوم</button> <button id="month">هذا الشهر</button> <button id="all">الكل</button><br><label>من تاريخ<input id="from" type="date"></label><label>إلى تاريخ<input id="to" type="date"></label><button id="go" class="main wide">بحث</button><div id="stats"></div>
-<h2>النسخة الاحتياطية</h2>
-<button id="backup" class="wide">حفظ نسخة في الهاتف</button>
-<label>استرجاع نسخة (تستبدل البيانات الحالية)<input id="restore" type="file" accept=".json,.txt"></label></section>
+    <section id="sell">
+      <input id="q" placeholder="ابحث عن منتج...">
+      <div id="pick"></div>
+
+      <h2 id="inv">الفاتورة</h2>
+      <div id="cart"></div>
+
+      <label>تاريخ سابق (اتركه فارغاً لليوم)
+        <input id="day" type="date">
+      </label>
+      <button id="pay" class="main wide">إتمام البيع</button>
+    </section>
+
+    <section id="stock" hidden>
+      <div class="card">
+        <input id="name" placeholder="اسم المنتج">
+        <input id="cost" type="number" inputmode="decimal" placeholder="سعر الشراء (رأس المال)">
+        <input id="price" type="number" inputmode="decimal" placeholder="سعر البيع">
+        <input id="qty" type="number" inputmode="numeric" placeholder="الكمية المتوفرة">
+        <div class="row-btns">
+          <button id="save" class="main">حفظ المنتج</button>
+          <button id="cancelEdit" hidden>إلغاء</button>
+        </div>
+      </div>
+      <h2>قائمة المنتجات</h2>
+      <div id="products"></div>
+    </section>
+
+    <section id="report" hidden>
+      <div class="row-btns">
+        <button id="today">اليوم</button>
+        <button id="month">هذا الشهر</button>
+        <button id="all">الكل</button>
+      </div>
+      <label>من تاريخ<input id="from" type="date"></label>
+      <label>إلى تاريخ<input id="to" type="date"></label>
+      <button id="go" class="main wide">بحث</button>
+      <div id="stats"></div>
+
+      <hr class="sep">
+      <h2>النسخة الاحتياطية</h2>
+      <button id="backup" class="wide">حفظ نسخة في الهاتف (JSON)</button>
+      <label>استرجاع نسخة (تستبدل البيانات الحالية)
+        <input id="restore" type="file" accept=".json,.txt">
+      </label>
+    </section>
+
+    <section id="settings" hidden>
+      <div class="card">
+        <label>اسم المحل
+          <input id="shop" placeholder="مثال: متجر المستقبل">
+        </label>
+        <button id="saveShop" class="main wide">حفظ اسم المحل</button>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0">بيانات الدخول</h2>
+        <label>اسم المستخدم<input id="authUser" autocomplete="username"></label>
+        <label>كلمة المرور الجديدة (اتركها فارغة للإبقاء على الحالية)<input id="authPass" type="password" autocomplete="new-password"></label>
+        <button id="saveAuth" class="main wide">حفظ بيانات الدخول</button>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0">الربط مع Google Drive</h2>
+        <button id="drive" class="wide">إرسال نسخة إلى Google Drive</button>
+        <label>معرّف Google (Client ID)
+          <input id="cid" dir="ltr" placeholder="xxxx.apps.googleusercontent.com">
+        </label>
+        <button id="link" class="main wide">ربط حساب Google والحفظ التلقائي</button>
+      </div>
+    </section>
+  </div>
 </main>
+
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script>
 const $=id=>document.getElementById(id);
-let db={p:[],s:[]},cart={},editing=null;
+let db={p:[],s:[],updatedAt:0},cart={},editing=null;
 try{db=JSON.parse(localStorage.getItem('sales'))||db}catch(e){}
+if(!Array.isArray(db.p))db.p=[];
+if(!Array.isArray(db.s))db.s=[];
+if(!db.updatedAt)db.updatedAt=0;
+
+// المظهر (فاتح / داكن)
+const savedTheme=localStorage.getItem('sales_theme');
+if(savedTheme)document.documentElement.setAttribute('data-theme',savedTheme);
+$('themeBtn').onclick=()=>{
+  const cur=document.documentElement.getAttribute('data-theme');
+  const next=cur==='dark'?'light':cur==='light'?'dark':(matchMedia('(prefers-color-scheme:dark)').matches?'light':'dark');
+  document.documentElement.setAttribute('data-theme',next);
+  localStorage.setItem('sales_theme',next);
+};
+
+// حساب واحد (اسم مستخدم + كلمة مرور مشفّرة SHA-256)
+const AUTH_KEY='sales_auth_v1';
+const SESSION_KEY='sales_session_v1';
+async function sha256(txt){
+  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function ensureDefaultAuth(){
+  if(localStorage.getItem(AUTH_KEY))return;
+  localStorage.setItem(AUTH_KEY,JSON.stringify({user:'admin',hash:await sha256('1234')}));
+}
+function setLoggedIn(state){
+  $('loginBox').hidden=state;
+  $('appBox').hidden=!state;
+  $('logoutBtn').hidden=!state;
+  if(state)sessionStorage.setItem(SESSION_KEY,'1');
+  else sessionStorage.removeItem(SESSION_KEY);
+}
+$('loginBtn').onclick=async()=>{
+  await ensureDefaultAuth();
+  const auth=JSON.parse(localStorage.getItem(AUTH_KEY));
+  const u=$('loginUser').value.trim();
+  const h=await sha256($('loginPass').value);
+  if(u===auth.user&&h===auth.hash){
+    $('loginMsg').textContent='';
+    $('loginPass').value='';
+    setLoggedIn(true);
+    tab('sell');
+  }else{
+    $('loginMsg').textContent='اسم المستخدم أو كلمة المرور غير صحيحة';
+  }
+};
+$('logoutBtn').onclick=()=>{
+  token='';expires=0;
+  setLoggedIn(false);
+};
+$('saveAuth').onclick=async()=>{
+  await ensureDefaultAuth();
+  const auth=JSON.parse(localStorage.getItem(AUTH_KEY));
+  const u=$('authUser').value.trim();
+  const p=$('authPass').value;
+  if(!u)return say('اكتب اسم المستخدم');
+  auth.user=u;
+  if(p)auth.hash=await sha256(p);
+  localStorage.setItem(AUTH_KEY,JSON.stringify(auth));
+  $('authPass').value='';
+  say('تم تحديث بيانات الدخول');
+};
+
 const say=t=>$('msg').textContent=t;
+const drv=t=>$('drv').textContent=t;
 const keep=()=>{try{localStorage.setItem('sales',JSON.stringify(db));return true}catch(e){say('تعذّر الحفظ، احفظ نسخة احتياطية');return false}};
-let token='',expires=0,timer,queue=Promise.resolve();
-const store=()=>{keep();clearTimeout(timer);timer=setTimeout(upload,1000)};
+
+const DRIVE_FILE_NAME='sales-db.json';
+let driveFileId=null,token='',expires=0,timer,queue=Promise.resolve();
+const store=()=>{db.updatedAt=Date.now();keep();clearTimeout(timer);timer=setTimeout(upload,800)};
 const money=n=>(Math.round(n*100)/100).toLocaleString('en');
 const iso=t=>{const d=new Date(t);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const onDay=(t,day)=>{if(!day)return t;const d=new Date(t),[y,m,n]=day.split('-');d.setFullYear(y,m-1,n);return d.getTime()};
-const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b};
+const btn=(t,f,cls='')=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;b.onclick=f;return b};
+
 function row(text,...buttons){
   const d=document.createElement('div'),s=document.createElement('span'),g=document.createElement('span');
-  d.className='item';s.textContent=text;g.append(...buttons);d.append(s,g);return d;
+  d.className='item';s.textContent=text;g.className='item-actions';g.append(...buttons);d.append(s,g);return d;
 }
+
 function draw(){
-  const q=$('q').value.toLowerCase();
+  const q=$('q').value.trim().toLowerCase();
   $('pick').replaceChildren(...db.p.filter(p=>p.name.toLowerCase().includes(q)).map(p=>
     row(`${p.name} — ${money(p.price)} (المتوفر ${p.qty})`,btn('أضف',()=>{
       if((cart[p.id]||0)>=p.qty)return say('الكمية غير كافية');
       cart[p.id]=(cart[p.id]||0)+1;say('');draw();
     }))));
   if(!db.p.length)$('pick').textContent='أضف منتجاتك أولاً من تبويب «المنتجات».';
+
   $('inv').textContent='الفاتورة — التاريخ: '+($('day').value||iso(Date.now()));
   let total=0;
   $('cart').replaceChildren(...Object.entries(cart).map(([id,n])=>{
-    const p=db.p.find(x=>x.id==id);total+=p.price*n;
+    const p=db.p.find(x=>x.id==id);
+    if(!p)return document.createTextNode('');
+    total+=p.price*n;
     const k=document.createElement('input');
-    k.type='number';k.min=1;k.max=p.qty;k.value=n;k.style.width='80px';k.setAttribute('aria-label','الكمية');
+    k.type='number';k.min=1;k.max=p.qty;k.value=n;k.style.width='68px';k.setAttribute('aria-label','الكمية');
     k.onchange=()=>{const v=Math.floor(+k.value);cart[id]=Math.max(1,Math.min(v||1,p.qty));say(v>p.qty?'المتوفر فقط '+p.qty:'');draw()};
-    return row(`${p.name}: ${money(p.price*n)}`,k,btn('حذف',()=>{delete cart[id];draw()}));
+    return row(`${p.name}: ${money(p.price*n)}`,k,btn('حذف',()=>{delete cart[id];draw()},'danger'));
   }));
   $('pay').textContent='إتمام البيع: '+money(total);
+
   $('products').replaceChildren(...db.p.map(p=>{
     let armed=false;
     const del=btn('حذف',()=>{
-      if(!armed){armed=true;del.textContent='تأكيد الحذف';return}
-      db.p=db.p.filter(x=>x!==p);delete cart[p.id];if(editing===p)editing=null;store();draw();
-    });
+      if(!armed){armed=true;del.textContent='تأكيد';return}
+      db.p=db.p.filter(x=>x!==p);delete cart[p.id];
+      if(editing===p){editing=null;$('cancelEdit').hidden=true}
+      store();draw();
+    },'danger');
     return row(`${p.name} — ${money(p.price)} (${p.qty})`,btn('تعديل',()=>{
-      editing=p;for(const k of ['name','cost','price','qty'])$(k).value=p[k];scrollTo(0,0);
+      editing=p;
+      for(const k of ['name','cost','price','qty'])$(k).value=p[k];
+      $('cancelEdit').hidden=false;
+      scrollTo(0,0);
     }),del);
   }));
-  const today=new Date().toDateString();
-  const sum=(list,k)=>list.reduce((a,x)=>a+x[k],0);
-  const now=db.s.filter(x=>new Date(x.d).toDateString()===today);
+
+  const sum=(list,k)=>list.reduce((a,x)=>a+(+x[k]||0),0);
   const a=$('from').value,z=$('to').value;
   const found=db.s.filter(x=>(!a||iso(x.d)>=a)&&(!z||iso(x.d)<=z)).sort((x,y)=>y.d-x.d);
+  const totSales=sum(found,'total'),totProfit=sum(found,'profit');
+
+  const grid=document.createElement('div');
+  grid.className='stat-grid';
+  for(const [l,v] of [
+    ['إجمالي المبيعات',money(totSales)],
+    ['صافي الربح',money(totProfit)],
+    ['رأس المال',money(totSales-totProfit)],
+    ['عدد الفواتير',found.length]
+  ]){
+    const box=document.createElement('div');box.className='stat-box';
+    const lb=document.createElement('div');lb.className='lbl';lb.textContent=l;
+    const vl=document.createElement('div');vl.className='val';vl.textContent=v;
+    box.append(lb,vl);grid.append(box);
+  }
+
   $('stats').replaceChildren(
     row(!a&&!z?'التاريخ: كل المبيعات':a===z?'تاريخ المبيعات: '+a:`المبيعات من ${a||'البداية'} إلى ${z||'اليوم'}`),
-    row('إجمالي المبيعات: '+money(sum(found,'total'))),
-    row('رأس مال المبيعات: '+money(sum(found,'total')-sum(found,'profit'))),
-    row('صافي الربح: '+money(sum(found,'profit'))),
+    grid,
     ...found.map(x=>{
       let armed=false;
       const del=btn('حذف',()=>{
         if(!armed){armed=true;del.textContent='تأكيد الحذف';return}
         for(const [id,n] of x.lines||[]){const p=db.p.find(y=>y.id==id);if(p)p.qty+=+n}
         db.s=db.s.filter(y=>y!==x);store();say('حُذفت الفاتورة');draw();
-      });
+      },'danger');
       const box=document.createElement('details'),head=document.createElement('summary');
-      box.className='item';box.style.display='block';
+      box.className='item';
       head.textContent=`${iso(x.d)} ${new Date(x.d).toTimeString().slice(0,5)} — ${money(x.total)}`;
       const date=document.createElement('input');
       date.type='date';date.value=iso(x.d);date.setAttribute('aria-label','تعديل تاريخ الفاتورة');
       date.onchange=()=>{if(!date.value)return;x.d=onDay(x.d,date.value);store();say('نُقلت الفاتورة إلى '+date.value);draw()};
       box.append(head,...(x.detail||[x.items]).map(t=>row(t)),date,row('الربح: '+money(x.profit),del));
       return box;
-    }));
+    })
+  );
 }
+
 $('save').onclick=()=>{
   const name=$('name').value.trim(),cost=+$('cost').value,price=+$('price').value,qty=+$('qty').value;
   if(!name||!(price>0)||cost<0||qty<0)return say('اكتب الاسم وسعر بيع صحيحاً');
   if(editing)Object.assign(editing,{name,cost,price,qty});else db.p.push({id:Date.now(),name,cost,price,qty});
-  editing=null;for(const k of ['name','cost','price','qty'])$(k).value='';
+  editing=null;$('cancelEdit').hidden=true;
+  for(const k of ['name','cost','price','qty'])$(k).value='';
   say('تم الحفظ');store();draw();
 };
+
+$('cancelEdit').onclick=()=>{
+  editing=null;$('cancelEdit').hidden=true;
+  for(const k of ['name','cost','price','qty'])$(k).value='';
+  say('');
+};
+
 $('pay').onclick=()=>{
   const lines=Object.entries(cart);
   if(!lines.length)return say('الفاتورة فارغة');
   let total=0,profit=0;const items=[];
   for(const [id,n] of lines){
-    const p=db.p.find(x=>x.id==id);p.qty-=n;total+=p.price*n;profit+=(p.price-p.cost)*n;items.push(p.name+' × '+n);
+    const p=db.p.find(x=>x.id==id);if(!p)continue;
+    p.qty-=n;total+=p.price*n;profit+=(p.price-p.cost)*n;items.push(p.name+' × '+n);
   }
-  const detail=lines.map(([id,n])=>{const p=db.p.find(x=>x.id==id);return `${p.name}: ${n} × ${money(p.price)} = ${money(p.price*n)}`});
+  const detail=lines.map(([id,n])=>{const p=db.p.find(x=>x.id==id);return p?`${p.name}: ${n} × ${money(p.price)} = ${money(p.price*n)}`:''}).filter(Boolean);
   db.s.push({d:onDay(Date.now(),$('day').value),total,profit,items:items.join('، '),lines,detail});
   $('day').value='';
   cart={};say('تم البيع: '+money(total));store();draw();
 };
+
 function tab(t){
   for(const b of document.querySelectorAll('nav button')){
-    b.setAttribute('aria-pressed',b.dataset.t===t);$(b.dataset.t).hidden=b.dataset.t!==t;
+    b.setAttribute('aria-pressed',b.dataset.t===t);
+    $(b.dataset.t).hidden=b.dataset.t!==t;
   }
   say('');draw();
 }
@@ -159,6 +374,7 @@ for(const [id,f] of [['today',()=>[iso(Date.now()),iso(Date.now())]],['month',()
 $('day').onchange=draw;
 $('go').onclick=draw;
 $('today').click();
+
 $('backup').onclick=()=>{
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));
@@ -168,34 +384,70 @@ $('restore').onchange=async e=>{
   try{
     const x=JSON.parse(await e.target.files[0].text());
     if(!Array.isArray(x.p)||!Array.isArray(x.s))throw 0;
-    db=x;cart={};editing=null;store();showName();draw();say('تم استرجاع البيانات');
+    db=x;cart={};editing=null;$('cancelEdit').hidden=true;
+    store();showName();draw();say('تم استرجاع البيانات');
   }catch(err){say('الملف ليس نسخة صحيحة')}
   e.target.value='';
 };
+
 const showName=()=>{$('title').textContent=db.name||'منظومة المبيعات';$('shop').value=db.name||''};
-$('saveShop').onclick=()=>{db.name=$('shop').value.trim();if(keep())say('تم الحفظ');showName()};
+$('saveShop').onclick=()=>{db.name=$('shop').value.trim();store();showName();say('تم الحفظ')};
 showName();
+
 $('drive').onclick=async()=>{
   const file=new File([JSON.stringify(db)],'sales-backup-'+iso(Date.now())+'.txt',{type:'text/plain'});
   if(!navigator.canShare?.({files:[file]})){$('backup').click();say('المشاركة لا تعمل هنا. افتح المنظومة من رابط في المتصفح ثم أعد المحاولة');return}
   try{await navigator.share({files:[file]})}catch(e){say('لم تُرسل النسخة')}
 };
-tab('sell');
-const drv=t=>$('drv').textContent=t;
+
 async function api(url,options={}){
   const r=await fetch('https://www.googleapis.com/'+url,{...options,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}});
   if(!r.ok)throw r.status;
   return r.json();
 }
+async function findOrCreateDriveFile(){
+  if(driveFileId)return driveFileId;
+  const q=encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+  const found=await api(`drive/v3/files?q=${q}&fields=files(id,modifiedTime)`);
+  if(found.files?.[0]){driveFileId=found.files[0].id;return driveFileId}
+  const created=await api('drive/v3/files',{method:'POST',body:JSON.stringify({name:DRIVE_FILE_NAME,mimeType:'application/json'})});
+  driveFileId=created.id;return driveFileId;
+}
+async function downloadFromDrive(){
+  const id=await findOrCreateDriveFile();
+  const res=await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`,{headers:{Authorization:'Bearer '+token}});
+  if(!res.ok)return null;
+  const txt=await res.text();
+  return txt?JSON.parse(txt):null;
+}
+async function syncWithDriveOnConnect(){
+  try{
+    const remote=await downloadFromDrive();
+    const localHas=(db.p.length||db.s.length);
+    const remoteHas=remote&&(remote.p?.length||remote.s?.length);
+    if(remoteHas&&(!localHas||(remote.updatedAt||0)>(db.updatedAt||0))){
+      const cid=db.cid;
+      db={...remote,cid:remote.cid||cid};
+      keep();showName();draw();
+      say('تمت استعادة البيانات من Google Drive');
+      drv('متصل بـ Google Drive (تمت المزامنة)');
+    }else if(localHas||db.name){
+      await upload();
+    }else{
+      drv('متصل بـ Google Drive (جاهز للحفظ)');
+    }
+  }catch(e){
+    drv('تعذّر المزامنة مع Drive، البيانات محفوظة محلياً');
+  }
+}
 function upload(){
-  if(!db.cid||(!db.p.length&&!db.s.length))return;
+  if(!db.cid||(!db.p.length&&!db.s.length&&!db.name))return;
   if(!token||Date.now()>expires)return drv('Drive غير متصل: اضغط «ربط حساب Google» من الإعدادات');
   queue=queue.then(async()=>{
-    const name='sales-backup-'+iso(Date.now())+'.json';
-    const found=await api('drive/v3/files?q='+encodeURIComponent(`name='${name}' and trashed=false`));
-    const id=found.files[0]?.id||(await api('drive/v3/files',{method:'POST',body:JSON.stringify({name})})).id;
-    await api(`upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',body:JSON.stringify(db)});
-    drv('حُفظت في Drive الساعة '+new Date().toTimeString().slice(0,5));
+    const id=await findOrCreateDriveFile();
+    const payload=JSON.stringify({...db,cid:undefined});
+    await api(`upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',body:payload});
+    drv('محفوظ تلقائياً في Drive الساعة '+new Date().toTimeString().slice(0,5));
   }).catch(()=>drv('تعذّر الحفظ في Drive، البيانات محفوظة في الجهاز'));
 }
 $('cid').value=db.cid||'';
@@ -205,13 +457,23 @@ $('link').onclick=()=>{
   if(!window.google?.accounts)return say('تعذّر الاتصال بقوقل، تحقق من الإنترنت');
   google.accounts.oauth2.initTokenClient({
     client_id:db.cid,scope:'https://www.googleapis.com/auth/drive.file',
-    callback:r=>{
+    callback:async r=>{
       if(!r.access_token)return say('لم يتم الربط');
-      token=r.access_token;expires=Date.now()+(r.expires_in-60)*1000;say('تم الربط');upload();
+      token=r.access_token;expires=Date.now()+(r.expires_in-60)*1000;
+      say('تم الربط');await syncWithDriveOnConnect();
     }
   }).requestAccessToken();
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&token)upload()});
+
+(async()=>{
+  await ensureDefaultAuth();
+  const auth=JSON.parse(localStorage.getItem(AUTH_KEY));
+  $('authUser').value=auth.user||'admin';
+  const logged=sessionStorage.getItem(SESSION_KEY)==='1';
+  setLoggedIn(logged);
+  if(logged)tab('sell');
+})();
 </script>
 </body>
 </html>
