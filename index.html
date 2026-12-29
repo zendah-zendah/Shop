@@ -263,30 +263,38 @@
       background: rgba(5, 150, 105, 0.12);
     }
 
-    /* قائمة الحسابات المضافة عند التطابق */
-    .account-lookup-box {
-      margin-top: 14px;
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-    }
-    .account-lookup-list {
-      margin-top: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .account-lookup-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
+    /* قائمة منبثقة داخل نفس خانة الحساب باسم */
+    .acc-field-wrap { position: relative; }
+    .acc-popover {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 50;
       background: var(--card);
-      font-size: 0.84rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+      max-height: 180px;
+      overflow-y: auto;
+      padding: 4px;
+    }
+    .acc-popover.hidden { display: none; }
+    .acc-popover-item {
+      width: 100%;
+      margin: 0;
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text);
+      text-align: right;
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+    }
+    .acc-popover-item:hover {
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--accent);
     }
 
     .invoice-print-box {
@@ -640,10 +648,10 @@
               <label for="accAmount">إضافة المبلغ</label>
               <input id="accAmount" type="number" step="0.01" min="0.01" placeholder="0.00" required />
             </div>
-            <div>
+            <div class="acc-field-wrap">
               <label for="accName">الحساب باسم</label>
-              <input id="accName" type="text" list="savedAccountsDatalist" placeholder="مثال: إيجار محل / مورد" required />
-              <datalist id="savedAccountsDatalist"></datalist>
+              <input id="accName" type="text" placeholder="مثال: إيجار محل / مورد" autocomplete="off" required />
+              <div class="acc-popover hidden" id="accNamePopover" role="listbox"></div>
             </div>
             <div id="expenseClauseWrap">
               <label for="expenseClause">بند المصروف</label>
@@ -676,18 +684,6 @@
               <button type="submit" id="accSubmitBtn">إضافة وحفظ في السجل</button>
             </div>
           </form>
-
-          <!-- قائمة الحسابات المضافة عند اختيار/كتابة اسم أو بند مثل إيجار محل أو مورد -->
-          <div class="account-lookup-box" id="accountLookupBox">
-            <div class="row" style="margin-top:0; justify-content:space-between;">
-              <strong style="font-size:0.92rem;">قائمة الحسابات المضافة</strong>
-              <select id="accountFilterSelect" style="width:auto; min-width:190px; padding:7px 10px; font-size:14px;">
-                <option value="">كل الحسابات</option>
-              </select>
-            </div>
-            <div class="review-summary" id="accountLookupSummary">اختر حساباً أو اكتب اسمه/بنده لعرض السجلات المرتبطة به.</div>
-            <div class="account-lookup-list" id="accountLookupList"></div>
-          </div>
 
           <div class="grid" style="margin-top:14px;">
             <div class="stat"><div>إجمالي الصرف</div><div class="num" id="accTotalExpense" style="color:#dc2626;">0.00</div></div>
@@ -801,7 +797,6 @@
     const LOCK_SECONDS = 60;
     let editingSaleIndex = null;
     let activeTxType = "expense";
-    let activeAccountFilter = "";
     let cloudUid = null;
     let cloudUnsubs = [];
     let stockSyncTimer = null;
@@ -830,16 +825,6 @@
       String(s ?? "").replace(/[&<>"']/g, (m) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
-
-    function normalizeText(v) {
-      return String(v ?? "")
-        .trim()
-        .toLowerCase()
-        .replace(/[\u064B-\u065F]/g, "")
-        .replace(/[أإآ]/g, "ا")
-        .replace(/ى/g, "ي")
-        .replace(/ة/g, "ه");
-    }
 
     function getThemeMode() {
       const m = localStorage.getItem(STORAGE_KEYS.theme) || "auto";
@@ -884,6 +869,44 @@
       document.getElementById("settingsModal")?.classList.add("hidden");
     }
 
+    function getSavedAccountNames() {
+      const accounts = getAccounts();
+      return [...new Set(accounts.map((a) => String(a.accountName || "").trim()).filter(Boolean))];
+    }
+
+    function renderAccPopover(forceShow = false) {
+      const pop = document.getElementById("accNamePopover");
+      const input = document.getElementById("accName");
+      if (!pop || !input) return;
+
+      const typed = input.value.trim().toLowerCase();
+      const names = getSavedAccountNames().filter((n) => !typed || n.toLowerCase().includes(typed));
+
+      const isNewEntry = !input.dataset.editing;
+      const shouldShow =
+        names.length > 0 &&
+        (isNewEntry || activeTxType === "receipt") &&
+        (forceShow || activeTxType === "receipt" || typed.length > 0);
+
+      if (!shouldShow) {
+        pop.classList.add("hidden");
+        return;
+      }
+
+      pop.innerHTML = names
+        .map((n) => `<button type="button" class="acc-popover-item" data-acc-pick="${esc(n)}">${esc(n)}</button>`)
+        .join("");
+      pop.classList.remove("hidden");
+
+      pop.querySelectorAll("[data-acc-pick]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          input.value = btn.dataset.accPick || "";
+          pop.classList.add("hidden");
+          input.focus();
+        });
+      });
+    }
+
     function setAccountTxType(type) {
       activeTxType = type === "receipt" ? "receipt" : "expense";
       document.querySelectorAll("[data-tx-type]").forEach((btn) => {
@@ -891,6 +914,12 @@
       });
       document.getElementById("expenseClauseWrap")?.classList.toggle("hidden", activeTxType !== "expense");
       document.getElementById("receiptClauseWrap")?.classList.toggle("hidden", activeTxType !== "receipt");
+
+      if (activeTxType === "receipt") {
+        renderAccPopover(true);
+      } else {
+        document.getElementById("accNamePopover")?.classList.add("hidden");
+      }
     }
 
     function parseSaleDate(sale) {
@@ -1524,79 +1553,6 @@
       container.querySelectorAll("[data-del-sale]").forEach((btn) => btn.addEventListener("click", () => deleteSale(Number(btn.dataset.delSale))));
     }
 
-    function renderAccountLookup(accounts) {
-      const filterSelect = document.getElementById("accountFilterSelect");
-      const datalist = document.getElementById("savedAccountsDatalist");
-      const summaryEl = document.getElementById("accountLookupSummary");
-      const listEl = document.getElementById("accountLookupList");
-      if (!filterSelect || !datalist || !summaryEl || !listEl) return;
-
-      const names = [...new Set(accounts.map((a) => String(a.accountName || "").trim()).filter(Boolean))];
-      const clauses = [...new Set(accounts.map((a) => String(a.clause || "").trim()).filter(Boolean))];
-      const options = [
-        ...names.map((n) => ({ value: "name:" + n, label: `حساب: ${n}` })),
-        ...clauses.map((c) => ({ value: "clause:" + c, label: `بند: ${c}` }))
-      ];
-
-      filterSelect.innerHTML =
-        '<option value="">كل الحسابات</option>' +
-        options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
-      if (activeAccountFilter && options.some((o) => o.value === activeAccountFilter)) {
-        filterSelect.value = activeAccountFilter;
-      } else {
-        activeAccountFilter = "";
-        filterSelect.value = "";
-      }
-
-      datalist.innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join("");
-
-      const typedName = normalizeText(document.getElementById("accName")?.value || "");
-      const typedClause = normalizeText(
-        activeTxType === "receipt"
-          ? document.getElementById("receiptClause")?.value || ""
-          : document.getElementById("expenseClause")?.value || ""
-      );
-
-      let matched = accounts;
-      let titleText = "عرض جميع السجلات المضافة.";
-
-      if (activeAccountFilter.startsWith("name:")) {
-        const target = normalizeText(activeAccountFilter.slice(5));
-        matched = accounts.filter((a) => normalizeText(a.accountName) === target);
-        titleText = `السجلات المضافة للحساب: ${activeAccountFilter.slice(5)}`;
-      } else if (activeAccountFilter.startsWith("clause:")) {
-        const target = normalizeText(activeAccountFilter.slice(7));
-        matched = accounts.filter((a) => normalizeText(a.clause) === target);
-        titleText = `السجلات المضافة لبند: ${activeAccountFilter.slice(7)}`;
-      } else if (typedName || ["ايجار محل", "مورد", "مرور"].includes(typedClause)) {
-        matched = accounts.filter((a) => {
-          const n = normalizeText(a.accountName);
-          const c = normalizeText(a.clause);
-          return (typedName && (n.includes(typedName) || c.includes(typedName))) ||
-                 (typedClause && (c === typedClause || n.includes(typedClause)));
-        });
-        titleText = `السجلات المطابقة لـ "${document.getElementById("accName")?.value.trim() || (activeTxType === "receipt" ? document.getElementById("receiptClause")?.value : document.getElementById("expenseClause")?.value)}"`;
-      }
-
-      const expSum = matched.filter((a) => a.type !== "receipt").reduce((s, a) => s + Number(a.amount || 0), 0);
-      const recSum = matched.filter((a) => a.type === "receipt").reduce((s, a) => s + Number(a.amount || 0), 0);
-      summaryEl.textContent = `${titleText} — عدد القيود: ${matched.length} | صرف: ${expSum.toFixed(2)} | قبض: ${recSum.toFixed(2)}`;
-
-      listEl.innerHTML = matched.length
-        ? matched.slice(0, 8).map((a) => {
-            const isReceipt = a.type === "receipt";
-            return `<div class="account-lookup-item">
-              <div>
-                <span class="${isReceipt ? "tx-pill-receipt" : "tx-pill-expense"}">${isReceipt ? "قبض" : "صرف"}</span>
-                <strong>${esc(a.accountName)}</strong>
-                <span style="color:var(--muted);">(${esc(a.clause || "-")})</span>
-              </div>
-              <strong>${Number(a.amount || 0).toFixed(2)}</strong>
-            </div>`;
-          }).join("")
-        : `<div class="review-summary" style="margin:0;">لا توجد سجلات مطابقة بعد.</div>`;
-    }
-
     function renderAll() {
       const sales = getSales();
       const stock = getStock();
@@ -1621,8 +1577,6 @@
       document.getElementById("accTotalExpense").textContent = totalExpense.toFixed(2);
       document.getElementById("accTotalReceipt").textContent = totalReceipt.toFixed(2);
       document.getElementById("accVaultBalance").textContent = vaultTotal.toFixed(2);
-
-      renderAccountLookup(accounts);
 
       const accountsBody = document.getElementById("accountsBody");
       if (accountsBody) {
@@ -1692,30 +1646,15 @@
     }
 
     document.querySelectorAll("[data-tx-type]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        setAccountTxType(btn.dataset.txType);
-        renderAccountLookup(getAccounts());
-      });
+      btn.addEventListener("click", () => setAccountTxType(btn.dataset.txType));
     });
 
-    document.getElementById("accName")?.addEventListener("input", () => {
-      activeAccountFilter = "";
-      renderAccountLookup(getAccounts());
-    });
-
-    document.getElementById("expenseClause")?.addEventListener("change", () => {
-      activeAccountFilter = "";
-      renderAccountLookup(getAccounts());
-    });
-
-    document.getElementById("receiptClause")?.addEventListener("change", () => {
-      activeAccountFilter = "";
-      renderAccountLookup(getAccounts());
-    });
-
-    document.getElementById("accountFilterSelect")?.addEventListener("change", (e) => {
-      activeAccountFilter = e.target.value;
-      renderAccountLookup(getAccounts());
+    document.getElementById("accName")?.addEventListener("focus", () => renderAccPopover(true));
+    document.getElementById("accName")?.addEventListener("input", () => renderAccPopover(false));
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".acc-field-wrap")) {
+        document.getElementById("accNamePopover")?.classList.add("hidden");
+      }
     });
 
     document.getElementById("accountForm").addEventListener("submit", async (e) => {
@@ -1745,11 +1684,11 @@
       const accounts = getAccounts();
       accounts.unshift(entry);
       setAccounts(accounts);
-      activeAccountFilter = "name:" + accountName;
 
       document.getElementById("accAmount").value = "";
       document.getElementById("accName").value = "";
       document.getElementById("accNote").value = "";
+      document.getElementById("accNamePopover")?.classList.add("hidden");
       renderAll();
 
       const cloudId = await addAccountCloud(entry);
