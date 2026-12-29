@@ -190,6 +190,18 @@
     .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
     .stat .num { font-size: 1.35rem; font-weight: 800; margin-top: 6px; color: var(--accent); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .review-box {
+      margin-top: 18px;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .review-summary {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
     .table-wrap {
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
@@ -308,6 +320,32 @@
           <div class="row">
             <button class="secondary" id="printReportBtn" type="button">طباعة / حفظ PDF</button>
           </div>
+
+          <!-- سجل مراجعة حسب الفترة -->
+          <div class="review-box">
+            <h4 style="margin:0 0 8px;">سجل مراجعة المبيعات حسب الفترة</h4>
+            <div class="grid">
+              <div>
+                <label for="dateFromInput">من تاريخ</label>
+                <input id="dateFromInput" type="date" />
+              </div>
+              <div>
+                <label for="dateToInput">إلى تاريخ</label>
+                <input id="dateToInput" type="date" />
+              </div>
+            </div>
+            <div class="row">
+              <button class="secondary" id="searchRangeBtn" type="button">بحث</button>
+              <button class="secondary" id="resetRangeBtn" type="button">عرض الكل</button>
+            </div>
+            <div class="grid" style="margin-top:12px;">
+              <div class="stat"><div>مبيعات الفترة</div><div class="num" id="rangeSales">0.00</div></div>
+              <div class="stat"><div>ربح الفترة</div><div class="num" id="rangeProfit">0.00</div></div>
+              <div class="stat"><div>فواتير الفترة</div><div class="num" id="rangeCount">0</div></div>
+            </div>
+            <div class="review-summary" id="rangeSummaryText">يتم عرض جميع السجلات.</div>
+          </div>
+
           <h4 style="margin:18px 0 6px;">سجل المبيعات التفصيلي</h4>
           <div class="table-wrap">
             <table>
@@ -401,6 +439,8 @@
     let stockSyncTimer = null;
     let shopSyncTimer = null;
     let pendingStockCloud = false;
+    let activeDateFrom = "";
+    let activeDateTo = "";
 
     const STORAGE_KEYS = {
       auth: "shop_pos_auth_v1",
@@ -421,6 +461,36 @@
       String(s ?? "").replace(/[&<>"']/g, (m) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
+
+    function parseSaleDate(sale) {
+      if (sale?.createdAt) {
+        const dt = new Date(sale.createdAt);
+        if (!Number.isNaN(dt.getTime())) return dt;
+      }
+      if (sale?.date) {
+        const match = String(sale.date).match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        if (match) {
+          return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+        }
+      }
+      return null;
+    }
+
+    function isSaleInRange(sale, fromStr, toStr) {
+      if (!fromStr && !toStr) return true;
+      const dt = parseSaleDate(sale);
+      if (!dt) return false;
+      const time = dt.getTime();
+      if (fromStr) {
+        const fromDt = new Date(fromStr + "T00:00:00");
+        if (time < fromDt.getTime()) return false;
+      }
+      if (toStr) {
+        const toDt = new Date(toStr + "T23:59:59.999");
+        if (time > toDt.getTime()) return false;
+      }
+      return true;
+    }
 
     function setSyncStatus(msg) {
       const a = document.getElementById("autoSyncStatus");
@@ -842,16 +912,18 @@
       container.querySelectorAll("[data-del-sale]").forEach((btn) => btn.addEventListener("click", () => deleteSale(Number(btn.dataset.delSale))));
     }
 
+    function calcSaleProfit(s) {
+      const total = Number(s.total ?? s.price ?? 0);
+      const qty = Number(s.qty || 1);
+      const cost = Number(s.cost || 0);
+      return s.freeItem ? total : total - cost * qty;
+    }
+
     function renderAll() {
       const sales = getSales();
       const stock = getStock();
       const totalSales = sales.reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
-      const netProfit = sales.reduce((sum, s) => {
-        const total = Number(s.total ?? s.price ?? 0);
-        const qty = Number(s.qty || 1);
-        const cost = Number(s.cost || 0);
-        return sum + (s.freeItem ? total : total - cost * qty);
-      }, 0);
+      const netProfit = sales.reduce((sum, s) => sum + calcSaleProfit(s), 0);
       const todayStr = new Date().toLocaleDateString("ar");
       const todaySales = sales.filter((s) => s.day === todayStr).reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
       const stockValue = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.price), 0);
@@ -865,19 +937,31 @@
       document.getElementById("repStockValue").textContent = stockValue.toFixed(2);
       document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
 
-      const salesBody = document.getElementById("salesBody");
-      if (salesBody) {
-        salesBody.innerHTML = sales.map((s, idx) => `<tr><td>${esc(s.name)}</td><td>${s.qty || 1}</td><td>${Number(s.total ?? s.price ?? 0).toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`).join("");
-        bindSaleRowActions(salesBody);
+      const indexedSales = sales.map((s, idx) => ({ sale: s, idx }));
+      const filteredSales = indexedSales.filter(({ sale }) => isSaleInRange(sale, activeDateFrom, activeDateTo));
+
+      const rangeSalesTotal = filteredSales.reduce((sum, { sale }) => sum + Number(sale.total ?? sale.price ?? 0), 0);
+      const rangeProfitTotal = filteredSales.reduce((sum, { sale }) => sum + calcSaleProfit(sale), 0);
+
+      document.getElementById("rangeSales").textContent = rangeSalesTotal.toFixed(2);
+      document.getElementById("rangeProfit").textContent = rangeProfitTotal.toFixed(2);
+      document.getElementById("rangeCount").textContent = filteredSales.length;
+
+      const summaryEl = document.getElementById("rangeSummaryText");
+      if (summaryEl) {
+        if (!activeDateFrom && !activeDateTo) {
+          summaryEl.textContent = "يتم عرض جميع السجلات.";
+        } else {
+          summaryEl.textContent = `مبيعات الفترة من (${activeDateFrom || "البداية"}) إلى (${activeDateTo || "النهاية"}): ${rangeSalesTotal.toFixed(2)}`;
+        }
       }
 
       const reportSalesBody = document.getElementById("reportSalesBody");
       if (reportSalesBody) {
-        reportSalesBody.innerHTML = sales.map((s, idx) => {
+        reportSalesBody.innerHTML = filteredSales.map(({ sale: s, idx }) => {
           const total = Number(s.total ?? s.price ?? 0);
           const qty = Number(s.qty || 1);
-          const cost = Number(s.cost || 0);
-          const profit = s.freeItem ? total : total - cost * qty;
+          const profit = calcSaleProfit(s);
           return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "صنف حر" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`;
         }).join("");
         bindSaleRowActions(reportSalesBody);
@@ -888,6 +972,26 @@
       select.innerHTML = '<option value="">صنف حر (بدون خصم مخزن)</option>' + stock.map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`).join("");
       if (prev && stock[Number(prev)]) select.value = prev;
     }
+
+    document.getElementById("searchRangeBtn")?.addEventListener("click", () => {
+      const fromVal = document.getElementById("dateFromInput").value;
+      const toVal = document.getElementById("dateToInput").value;
+      if (fromVal && toVal && fromVal > toVal) {
+        alert("تاريخ البداية أكبر من تاريخ النهاية.");
+        return;
+      }
+      activeDateFrom = fromVal;
+      activeDateTo = toVal;
+      renderAll();
+    });
+
+    document.getElementById("resetRangeBtn")?.addEventListener("click", () => {
+      activeDateFrom = "";
+      activeDateTo = "";
+      document.getElementById("dateFromInput").value = "";
+      document.getElementById("dateToInput").value = "";
+      renderAll();
+    });
 
     async function showApp(role, isCloud = false) {
       document.getElementById("loginView").classList.add("hidden");
