@@ -449,7 +449,7 @@
           <h3 id="saleFormTitle" style="margin:0 0 8px;">إضافة عملية بيع</h3>
           <form id="saleForm" class="grid">
             <select id="saleStockSelect">
-              <option value="">صنف حر (بدون خصم مخزن)</option>
+              <option value="">ابحث عن الصنف</option>
             </select>
             <input id="itemName" type="text" placeholder="اسم الصنف" required />
             <div class="qty-box" aria-label="الكمية">
@@ -819,7 +819,7 @@
       <tfoot><tr class="total-row"><td colspan="3">الإجمالي</td><td>${total.toFixed(2)}</td></tr></tfoot>
     </table>
     <hr />
-    <div class="center muted">النوع: ${sale.freeItem ? "صنف حر" : "مخزن"} — شكراً لتعاملكم معنا</div>
+    <div class="center muted">النوع: ${sale.freeItem ? "ابحث عن الصنف" : "مخزن"} — شكراً لتعاملكم معنا</div>
   </div>
   <script>window.addEventListener("load", () => setTimeout(() => window.print(), 200));<\/script>
 </body>
@@ -836,7 +836,7 @@
             const total = Number(s.total ?? s.price ?? 0);
             const qty = Number(s.qty || 1);
             const profit = calcSaleProfit(s);
-            return `<tr><td>${i + 1}</td><td>${esc(s.name)}</td><td>${s.freeItem ? "صنف حر" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td></tr>`;
+            return `<tr><td>${i + 1}</td><td>${esc(s.name)}</td><td>${s.freeItem ? "ابحث عن الصنف" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td></tr>`;
           }).join("")
         : `<tr><td colspan="7" style="text-align:center;">لا توجد مبيعات في الفترة المحددة.</td></tr>`;
 
@@ -1227,7 +1227,7 @@
       const qty = Math.max(1, Number(sale.qty || 1));
       const total = Number(sale.total ?? sale.price ?? 0).toFixed(2);
       const isFromStock = !sale.freeItem;
-      const note = isFromStock ? `سيتم إرجاع الكمية (${qty}) إلى المخزن تلقائياً.` : `هذا صنف حر، لن يتم تعديل المخزن.`;
+      const note = isFromStock ? `سيتم إرجاع الكمية (${qty}) إلى المخزن تلقائياً.` : `خيار «ابحث عن الصنف»، لن يتم تعديل المخزن.`;
       if (!confirm(`تحذير: هل أنت متأكد من حذف الفاتورة التالية؟\nالصنف: ${sale.name || "-"}\nالكمية: ${qty}\nالإجمالي: ${total}\n${note}`)) return;
 
       if (isFromStock) {
@@ -1310,14 +1310,14 @@
           const total = Number(s.total ?? s.price ?? 0);
           const qty = Number(s.qty || 1);
           const profit = calcSaleProfit(s);
-          return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "صنف حر" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`;
+          return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "ابحث عن الصنف" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`;
         }).join("");
         bindSaleRowActions(reportSalesBody);
       }
 
       const select = document.getElementById("saleStockSelect");
       const prev = select.value;
-      select.innerHTML = '<option value="">صنف حر (بدون خصم مخزن)</option>' + stock.map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`).join("");
+      select.innerHTML = '<option value="">ابحث عن الصنف</option>' + stock.map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`).join("");
       if (prev && stock[Number(prev)]) select.value = prev;
     }
 
