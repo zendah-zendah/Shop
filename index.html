@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f1714" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>منظومة المبيعات</title>
+  <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="icon.png" />
@@ -110,6 +114,44 @@
       touch-action: manipulation;
     }
     input, select { background: var(--bg); color: var(--text); }
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      touch-action: manipulation;
+    }
+    .pass-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .pass-wrap input {
+      padding-left: 46px;
+    }
+    .pass-toggle {
+      position: absolute;
+      left: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px;
+      height: 34px;
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pass-toggle:hover,
+    .pass-toggle:focus {
+      color: var(--accent);
+    }
     button { background: var(--accent); color: #06281e; font-weight: 700; border: none; cursor: pointer; margin-top: 10px; }
     button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); width: auto; margin-top: 0; padding: 8px 12px; font-size: 14px; }
     button.edit { background: var(--warn); color: #1f1600; width: auto; margin-top: 0; padding: 6px 10px; font-size: 14px; }
@@ -170,7 +212,22 @@
       <label for="username">اسم المستخدم</label>
       <input id="username" type="text" value="admin" autocomplete="username" required />
       <label for="password">كلمة المرور</label>
-      <input id="password" type="password" autocomplete="current-password" required />
+      <div class="pass-wrap">
+        <input id="password" type="password" autocomplete="current-password" required />
+        <button
+          type="button"
+          class="pass-toggle"
+          id="togglePassBtn"
+          aria-label="إظهار كلمة المرور"
+          aria-pressed="false"
+        >👁</button>
+      </div>
+      <div class="row" style="justify-content: space-between; margin-top: 10px;">
+        <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer; color:var(--text);">
+          <input id="rememberMe" type="checkbox" style="margin:0;" />
+          <span>تذكر اسم المستخدم وكلمة المرور</span>
+        </label>
+      </div>
       <button type="submit">دخول</button>
       <div class="error" id="loginError"></div>
     </form>
@@ -178,7 +235,6 @@
 
   <!-- المنظومة -->
   <div id="appView" class="hidden">
-    <!-- شريط التنقل في سطر واحد تحت عنوان منظومة المبيعات -->
     <nav class="nav" id="topNav">
       <button type="button" data-tab="home" class="active">الرئيسية</button>
       <button type="button" data-tab="sell">البيع</button>
@@ -187,7 +243,6 @@
       <button type="button" data-tab="settings">الإعدادات</button>
     </nav>
 
-    <!-- 1. الرئيسية -->
     <section id="tab-home" class="tab-section">
       <div class="card">
         <div class="badge" id="roleBadge">صلاحية الإدارة</div>
@@ -202,7 +257,6 @@
       </div>
     </section>
 
-    <!-- 2. البيع -->
     <section id="tab-sell" class="tab-section hidden">
       <div class="card">
         <h3 id="saleFormTitle" style="margin:0 0 8px;">إضافة عملية بيع</h3>
@@ -231,7 +285,6 @@
       </div>
     </section>
 
-    <!-- 3. التقارير -->
     <section id="tab-reports" class="tab-section hidden">
       <div class="card">
         <h3 style="margin:0 0 8px;">التقارير</h3>
@@ -264,7 +317,6 @@
       </div>
     </section>
 
-    <!-- 4. المخزن -->
     <section id="tab-stock" class="tab-section hidden">
       <div class="card">
         <h3 id="stockFormTitle" style="margin:0 0 8px;">إدارة المخزن</h3>
@@ -287,7 +339,6 @@
       </div>
     </section>
 
-    <!-- 5. الإعدادات -->
     <section id="tab-settings" class="tab-section hidden">
       <div class="card">
         <h3 style="margin:0 0 8px;">إعدادات المنظومة والنسخ الاحتياطي</h3>
@@ -329,7 +380,20 @@
       theme: "shop_pos_theme_v1"
     };
 
-    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    const REMEMBER_KEYS = {
+      remember: "shop_pos_remember_v1",
+      savedUser: "shop_pos_saved_user_v1",
+      savedPassEnc: "shop_pos_saved_pass_v1"
+    };
+
+    const esc = (s) =>
+      String(s ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[m]));
 
     async function sha256Hex(text) {
       const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -345,10 +409,66 @@
     }
 
     function getShopPassword() { return localStorage.getItem(STORAGE_KEYS.shopPass) || "1234"; }
-    function getSales() { return JSON.parse(localStorage.getItem(STORAGE_KEYS.sales) || "[]"); }
-    function getStock() { return JSON.parse(localStorage.getItem(STORAGE_KEYS.stock) || "[]"); }
+
+    function safeParseArray(key) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function getSales() { return safeParseArray(STORAGE_KEYS.sales); }
+    function getStock() { return safeParseArray(STORAGE_KEYS.stock); }
     function setSales(v) { localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(v)); }
     function setStock(v) { localStorage.setItem(STORAGE_KEYS.stock, JSON.stringify(v)); }
+
+    function encodeRememberPass(pass) {
+      const bytes = new TextEncoder().encode("pos_rem_v1:" + pass);
+      let bin = "";
+      bytes.forEach((b) => (bin += String.fromCharCode(b)));
+      return btoa(bin);
+    }
+
+    function decodeRememberPass(encoded) {
+      try {
+        const bin = atob(encoded);
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        const text = new TextDecoder().decode(bytes);
+        return text.startsWith("pos_rem_v1:") ? text.slice("pos_rem_v1:".length) : "";
+      } catch {
+        return "";
+      }
+    }
+
+    function loadRememberedCredentials() {
+      const enabled = localStorage.getItem(REMEMBER_KEYS.remember) === "1";
+      const rememberEl = document.getElementById("rememberMe");
+      const userEl = document.getElementById("username");
+      const passEl = document.getElementById("password");
+      if (!rememberEl || !userEl || !passEl) return;
+
+      rememberEl.checked = enabled;
+      if (enabled) {
+        const savedUser = localStorage.getItem(REMEMBER_KEYS.savedUser);
+        const savedPass = decodeRememberPass(localStorage.getItem(REMEMBER_KEYS.savedPassEnc) || "");
+        if (savedUser) userEl.value = savedUser;
+        if (savedPass) passEl.value = savedPass;
+      }
+    }
+
+    function saveRememberedCredentials(username, password, enabled) {
+      if (!enabled) {
+        localStorage.removeItem(REMEMBER_KEYS.remember);
+        localStorage.removeItem(REMEMBER_KEYS.savedUser);
+        localStorage.removeItem(REMEMBER_KEYS.savedPassEnc);
+        return;
+      }
+      localStorage.setItem(REMEMBER_KEYS.remember, "1");
+      localStorage.setItem(REMEMBER_KEYS.savedUser, (username || "").trim());
+      localStorage.setItem(REMEMBER_KEYS.savedPassEnc, encodeRememberPass(password || ""));
+    }
 
     function isLocked() { return Date.now() < Number(sessionStorage.getItem("pos_lock_until") || "0"); }
 
@@ -395,11 +515,16 @@
       if (!sale) return;
       editingSaleIndex = idx;
       switchTab("sell");
-      document.getElementById("saleStockSelect").value = "";
+
+      const stock = getStock();
+      const matchedStockIdx = !sale.freeItem ? stock.findIndex((i) => i.name === sale.name) : -1;
+      const select = document.getElementById("saleStockSelect");
+      select.value = matchedStockIdx >= 0 ? String(matchedStockIdx) : "";
+
       document.getElementById("itemName").value = sale.name || "";
-      document.getElementById("itemQty").value = Number(sale.qty || 1);
-      const total = Number(sale.total ?? sale.price ?? 0);
+      document.getElementById("itemQty").value = Math.max(1, Number(sale.qty || 1));
       const qty = Math.max(1, Number(sale.qty || 1));
+      const total = Number(sale.total ?? sale.price ?? 0);
       document.getElementById("itemPrice").value = Number(sale.price ?? total / qty).toFixed(2);
       document.getElementById("saleFormTitle").textContent = "تعديل الفاتورة";
       document.getElementById("saleSubmitBtn").textContent = "حفظ تعديل الفاتورة";
@@ -408,17 +533,39 @@
     }
 
     function deleteSale(idx) {
-      const sale = getSales()[idx];
+      const sales = getSales();
+      const sale = sales[idx];
       if (!sale) return;
+
+      const qty = Math.max(1, Number(sale.qty || 1));
       const total = Number(sale.total ?? sale.price ?? 0).toFixed(2);
+      const isFromStock = !sale.freeItem;
+
+      const note = isFromStock
+        ? `سيتم إرجاع الكمية (${qty}) إلى المخزن تلقائياً.`
+        : `هذا صنف حر، لن يتم تعديل المخزن.`;
+
       const ok = confirm(
         `تحذير: هل أنت متأكد من حذف الفاتورة التالية؟\n` +
         `الصنف: ${sale.name || "-"}\n` +
+        `الكمية: ${qty}\n` +
         `الإجمالي: ${total}\n` +
-        `سيتم تحديث إجمالي المبيعات وصافي الربح ولن يتم إرجاع الكمية للمخزن تلقائياً.`
+        `${note}`
       );
       if (!ok) return;
-      const next = getSales().filter((_, i) => i !== idx);
+
+      if (isFromStock) {
+        const stock = getStock();
+        const stockItem = stock.find((i) => i.name === sale.name);
+        if (stockItem) {
+          stockItem.qty = Number(stockItem.qty || 0) + qty;
+          setStock(stock);
+        } else {
+          alert(`تم حذف الفاتورة، لكن الصنف "${sale.name}" غير موجود حالياً في المخزن لإرجاع الكمية.`);
+        }
+      }
+
+      const next = sales.filter((_, i) => i !== idx);
       setSales(next);
       if (editingSaleIndex === idx) resetSaleForm();
       renderAll();
@@ -535,7 +682,7 @@
       select.innerHTML = '<option value="">صنف حر (بدون خصم مخزن)</option>' + stock
         .map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`)
         .join("");
-      if (prev) select.value = prev;
+      if (prev && stock[Number(prev)]) select.value = prev;
     }
 
     function showApp(role) {
@@ -547,12 +694,28 @@
       renderAll();
     }
 
+    const togglePassBtn = document.getElementById("togglePassBtn");
+    const passwordInput = document.getElementById("password");
+    if (togglePassBtn && passwordInput) {
+      togglePassBtn.addEventListener("click", () => {
+        const isHidden = passwordInput.type === "password";
+        passwordInput.type = isHidden ? "text" : "password";
+        togglePassBtn.textContent = isHidden ? "🙈" : "👁";
+        togglePassBtn.setAttribute("aria-pressed", String(isHidden));
+        togglePassBtn.setAttribute(
+          "aria-label",
+          isHidden ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"
+        );
+      });
+    }
+
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const res = await verifyCredentials(
-        document.getElementById("username").value,
-        document.getElementById("password").value
-      );
+      const username = document.getElementById("username").value;
+      const password = document.getElementById("password").value;
+      const remember = document.getElementById("rememberMe").checked;
+
+      const res = await verifyCredentials(username, password);
       const err = document.getElementById("loginError");
       if (!res.ok) {
         err.textContent = res.reason === "locked"
@@ -561,6 +724,7 @@
         return;
       }
       err.textContent = "";
+      saveRememberedCredentials(username, password, remember);
       const role = res.isMaster ? "master" : "admin";
       sessionStorage.setItem(STORAGE_KEYS.auth, role);
       showApp(role);
@@ -599,13 +763,56 @@
       if (!name || Number.isNaN(price)) return;
 
       const sales = getSales();
+      const stock = getStock();
+
       if (editingSaleIndex !== null && sales[editingSaleIndex]) {
         const old = sales[editingSaleIndex];
+        const oldQty = Math.max(1, Number(old.qty || 1));
+        const newFreeItem = idxVal === "";
+        let nextCost = Number(old.cost || 0);
+
+        if (!old.freeItem && newFreeItem) {
+          const oldStockItem = stock.find((i) => i.name === old.name);
+          if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
+          nextCost = 0;
+        } else if (old.freeItem && !newFreeItem) {
+          const target = stock[Number(idxVal)];
+          if (!target || Number(target.qty) < qty) {
+            alert("الكمية غير متوفرة في المخزن.");
+            return;
+          }
+          target.qty = Number(target.qty) - qty;
+          nextCost = Number(target.cost || 0);
+        } else if (!old.freeItem && !newFreeItem) {
+          const oldStockItem = stock.find((i) => i.name === old.name);
+          const newStockItem = stock[Number(idxVal)];
+          if (oldStockItem && newStockItem && oldStockItem.name === newStockItem.name) {
+            const diff = qty - oldQty;
+            if (diff > 0 && Number(newStockItem.qty) < diff) {
+              alert("الكمية غير متوفرة في المخزن.");
+              return;
+            }
+            newStockItem.qty = Number(newStockItem.qty) - diff;
+            nextCost = Number(newStockItem.cost || old.cost || 0);
+          } else {
+            if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
+            if (!newStockItem || Number(newStockItem.qty) < qty) {
+              alert("الكمية غير متوفرة في المخزن.");
+              return;
+            }
+            newStockItem.qty = Number(newStockItem.qty) - qty;
+            nextCost = Number(newStockItem.cost || 0);
+          }
+        }
+
+        setStock(stock);
         sales[editingSaleIndex] = {
           ...old,
           name,
           qty,
           price,
+          cost: nextCost,
+          freeItem: newFreeItem,
           total: qty * price
         };
         setSales(sales);
@@ -614,7 +821,6 @@
         return;
       }
 
-      const stock = getStock();
       let unitCost = 0;
       const freeItem = idxVal === "";
       if (!freeItem) {
@@ -711,15 +917,21 @@
     document.getElementById("importFile").addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const data = JSON.parse(await file.text());
-      if (data.shopName) localStorage.setItem(STORAGE_KEYS.shopName, data.shopName);
-      if (Array.isArray(data.sales)) setSales(data.sales);
-      if (Array.isArray(data.stock)) setStock(data.stock);
-      applySystemName(getSystemName());
-      resetSaleForm();
-      resetStockForm();
-      renderAll();
-      alert("تم استيراد النسخة الاحتياطية.");
+      try {
+        const data = JSON.parse(await file.text());
+        if (data.shopName) localStorage.setItem(STORAGE_KEYS.shopName, String(data.shopName));
+        if (Array.isArray(data.sales)) setSales(data.sales);
+        if (Array.isArray(data.stock)) setStock(data.stock);
+        applySystemName(getSystemName());
+        resetSaleForm();
+        resetStockForm();
+        renderAll();
+        alert("تم استيراد النسخة الاحتياطية.");
+      } catch {
+        alert("ملف النسخة الاحتياطية غير صالح.");
+      } finally {
+        e.target.value = "";
+      }
     });
 
     document.getElementById("themeBtn").addEventListener("click", () => {
@@ -729,12 +941,25 @@
     });
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
+      if (passwordInput) passwordInput.type = "password";
+      if (togglePassBtn) {
+        togglePassBtn.textContent = "👁";
+        togglePassBtn.setAttribute("aria-pressed", "false");
+        togglePassBtn.setAttribute("aria-label", "إظهار كلمة المرور");
+      }
       sessionStorage.removeItem(STORAGE_KEYS.auth);
       location.reload();
     });
 
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/Shop/sw.js").catch(() => {});
+      });
+    }
+
     applyTheme();
     applySystemName(getSystemName());
+    loadRememberedCredentials();
     const activeRole = sessionStorage.getItem(STORAGE_KEYS.auth);
     if (activeRole) showApp(activeRole);
   </script>
