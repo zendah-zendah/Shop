@@ -594,7 +594,7 @@
           <h3 style="margin:0 0 8px;">التقارير</h3>
           <div class="grid">
             <div class="stat"><div>قيمة المخزون (سعر البيع)</div><div class="num" id="repStockValue">0.00</div></div>
-            <div class="stat"><div>تكلفة المخزون (سعر الشراء)</div><div class="num" id="repStockCost">0.00</div></div>
+            <div class="stat"><div>تكلفة المخزون (متوسط الشراء)</div><div class="num" id="repStockCost">0.00</div></div>
           </div>
           <div class="row">
             <button class="secondary" id="printBtn" type="button">طباعة</button>
@@ -696,7 +696,7 @@
                 <tr>
                   <th>المنتج</th>
                   <th>الكمية</th>
-                  <th>سعر الشراء</th>
+                  <th>متوسط الشراء</th>
                   <th>سعر البيع</th>
                   <th>إجراء</th>
                 </tr>
@@ -899,6 +899,8 @@
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
 
+    const normName = (s) => String(s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
     function getThemeMode() {
       const m = localStorage.getItem(STORAGE_KEYS.theme) || "auto";
       return ["light", "dark", "auto"].includes(m) ? m : "auto";
@@ -967,7 +969,7 @@
       const pop = document.getElementById(popoverId);
       if (!input || !pop) return;
 
-      const typed = input.value.trim().toLowerCase();
+      const typed = normName(input.value);
       if (!typed && !forceShow) {
         pop.classList.add("hidden");
         return;
@@ -975,10 +977,7 @@
 
       const stock = getStock()
         .map((item, idx) => ({ item, idx }))
-        .filter(({ item }) => {
-          const name = String(item.name || "").toLowerCase();
-          return !typed || name.includes(typed);
-        });
+        .filter(({ item }) => !typed || normName(item.name).includes(typed));
 
       if (!stock.length) {
         pop.classList.add("hidden");
@@ -990,7 +989,7 @@
         .map(({ item, idx }) =>
           `<button type="button" class="acc-popover-item" data-stock-pick="${idx}">
             <span>${esc(item.name)}</span>
-            <small>متوفر: ${Number(item.qty || 0)} | ${Number(item.price || 0).toFixed(2)}</small>
+            <small>متوفر: ${Number(item.qty || 0)} | متوسط: ${Number(item.cost || 0).toFixed(2)}</small>
           </button>`
         )
         .join("");
@@ -1400,6 +1399,36 @@
     function setStock(v) { localStorage.setItem(STORAGE_KEYS.stock, JSON.stringify(v)); }
     function setAccounts(v) { localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(v)); }
 
+    function mergeDuplicateStock(stockArr) {
+      const map = new Map();
+      const order = [];
+      for (const raw of stockArr) {
+        const name = String(raw?.name || "").trim().replace(/\s+/g, " ");
+        const key = normName(name);
+        if (!key) continue;
+        const qty = Math.max(0, Number(raw?.qty || 0));
+        const cost = Math.max(0, Number(raw?.cost || 0));
+        const price = Math.max(0, Number(raw?.price || 0));
+
+        if (!map.has(key)) {
+          const item = { name, qty, cost, price };
+          map.set(key, item);
+          order.push(key);
+        } else {
+          const existing = map.get(key);
+          const totalQty = existing.qty + qty;
+          if (totalQty > 0) {
+            existing.cost = (existing.qty * existing.cost + qty * cost) / totalQty;
+          } else {
+            existing.cost = cost;
+          }
+          existing.qty = totalQty;
+          if (price > 0) existing.price = price;
+        }
+      }
+      return order.map((k) => map.get(k));
+    }
+
     async function saveOfflineAuth(email, password) {
       const cleanEmail = (email || "").trim().toLowerCase();
       const salt = "shop_pos_salt_v1:" + cleanEmail;
@@ -1497,6 +1526,7 @@
 
     async function pushStockCloud(stockArr) {
       if (!cloudUid) return;
+      const merged = mergeDuplicateStock(stockArr);
       if (!navigator.onLine) {
         pendingStockCloud = true;
         setSyncStatus("محفوظ محلياً — سيتم الرفع تلقائياً عند عودة الإنترنت.");
@@ -1507,7 +1537,7 @@
         const snap = await getDocs(q);
         const batch = writeBatch(db);
         snap.docs.forEach((d) => batch.delete(d.ref));
-        stockArr.forEach((item) => {
+        merged.forEach((item) => {
           const ref = doc(collection(db, "stock_items"));
           batch.set(ref, {
             ownerId: cloudUid,
@@ -1647,7 +1677,7 @@
       });
       const unsubStock = onSnapshot(query(collection(db, "stock_items"), where("ownerId", "==", uid)), (snap) => {
         if (pendingStockCloud) return;
-        const cloudStock = snap.docs.map((d) => {
+        const cloudStock = mergeDuplicateStock(snap.docs.map((d) => {
           const data = d.data();
           return {
             name: data.name || "",
@@ -1655,7 +1685,7 @@
             cost: Number(data.cost || 0),
             price: Number(data.price || 0)
           };
-        });
+        }));
         setStock(cloudStock);
         renderAll();
       });
@@ -1781,7 +1811,7 @@
       editingSaleIndex = idx;
       switchTab("sell");
       const stock = getStock();
-      const matchedStockIdx = !sale.freeItem ? stock.findIndex((i) => i.name === sale.name) : -1;
+      const matchedStockIdx = !sale.freeItem ? stock.findIndex((i) => normName(i.name) === normName(sale.name)) : -1;
       document.getElementById("saleStockSelect").value = matchedStockIdx >= 0 ? String(matchedStockIdx) : "";
       updateSaleStockAvailCard();
       document.getElementById("itemName").value = sale.name || "";
@@ -1807,7 +1837,7 @@
 
       if (isFromStock) {
         const stock = getStock();
-        const stockItem = stock.find((i) => i.name === sale.name);
+        const stockItem = stock.find((i) => normName(i.name) === normName(sale.name));
         if (stockItem) {
           stockItem.qty = Number(stockItem.qty || 0) + qty;
           setStock(stock);
@@ -2006,7 +2036,7 @@
 
     document.getElementById("stockForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const name = document.getElementById("stockName").value.trim();
+      const name = document.getElementById("stockName").value.trim().replace(/\s+/g, " ");
       const qty = Math.max(0, Number(document.getElementById("stockQty").value || 0));
       const cost = Number(document.getElementById("stockCost").value);
       const price = Number(document.getElementById("stockPrice").value);
@@ -2014,13 +2044,29 @@
         return alert("يرجى إدخال اسم المنتج والكمية وسعر الشراء وسعر البيع بشكل صحيح.");
       }
 
-      const stock = getStock();
-      const itemObj = { name, qty, cost, price };
+      let stock = getStock();
 
       if (editingStockIndex !== null && stock[editingStockIndex]) {
-        stock[editingStockIndex] = itemObj;
+        stock[editingStockIndex] = { name, qty, cost, price };
+        stock = mergeDuplicateStock(stock);
       } else {
-        stock.unshift(itemObj);
+        const existingIdx = stock.findIndex((i) => normName(i.name) === normName(name));
+        if (existingIdx >= 0) {
+          const existing = stock[existingIdx];
+          const oldQty = Math.max(0, Number(existing.qty || 0));
+          const oldCost = Math.max(0, Number(existing.cost || 0));
+          const totalQty = oldQty + qty;
+          const avgCost = totalQty > 0 ? (oldQty * oldCost + qty * cost) / totalQty : cost;
+          stock[existingIdx] = {
+            ...existing,
+            name: existing.name || name,
+            qty: totalQty,
+            cost: avgCost,
+            price: price > 0 ? price : Number(existing.price || 0)
+          };
+        } else {
+          stock.unshift({ name, qty, cost, price });
+        }
       }
 
       setStock(stock);
@@ -2217,7 +2263,7 @@
         const newFreeItem = idxVal === "";
         let nextCost = Number(old.cost || 0);
         if (!old.freeItem && newFreeItem) {
-          const oldStockItem = stock.find((i) => i.name === old.name);
+          const oldStockItem = stock.find((i) => normName(i.name) === normName(old.name));
           if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
           nextCost = 0;
         } else if (old.freeItem && !newFreeItem) {
@@ -2226,9 +2272,9 @@
           target.qty = Number(target.qty) - qty;
           nextCost = Number(target.cost || 0);
         } else if (!old.freeItem && !newFreeItem) {
-          const oldStockItem = stock.find((i) => i.name === old.name);
+          const oldStockItem = stock.find((i) => normName(i.name) === normName(old.name));
           const newStockItem = stock[Number(idxVal)];
-          if (oldStockItem && newStockItem && oldStockItem.name === newStockItem.name) {
+          if (oldStockItem && newStockItem && normName(oldStockItem.name) === normName(newStockItem.name)) {
             const diff = qty - oldQty;
             if (diff > 0 && Number(newStockItem.qty) < diff) return alert("الكمية غير متوفرة في المخزن.");
             newStockItem.qty = Number(newStockItem.qty) - diff;
@@ -2331,8 +2377,9 @@
         }
         if (Array.isArray(data.sales)) setSales(data.sales);
         if (Array.isArray(data.stock)) {
-          setStock(data.stock);
-          await pushStockCloud(data.stock);
+          const merged = mergeDuplicateStock(data.stock);
+          setStock(merged);
+          await pushStockCloud(merged);
         }
         if (Array.isArray(data.accounts)) setAccounts(data.accounts);
         applySystemName(getSystemName());
