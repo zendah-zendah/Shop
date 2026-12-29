@@ -178,8 +178,6 @@
     th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: right; white-space: nowrap; }
     .hidden { display: none; }
   </style>
-  <!-- تضمين مكتبة Supabase -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div class="topbar">
@@ -197,7 +195,7 @@
   <div class="card login-card" id="loginView">
     <h2 style="margin:0 0 8px;">تسجيل الدخول</h2>
     <form id="loginForm">
-      <label for="username">اسم المستخدم أو البريد السحابي</label>
+      <label for="username">اسم المستخدم</label>
       <input id="username" type="text" value="admin" autocomplete="username" required />
       <label for="password">كلمة المرور</label>
       <div class="pass-wrap">
@@ -368,16 +366,6 @@
       theme: "shop_pos_theme_v1"
     };
 
-    // مفاتيح الاتصال بـ Supabase (جاهزة ومربوطة بمشروعك)
-    const SUPABASE_URL = "https://eflhhwktrjudhovgskkc.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_P0axqzvS6r6iw9j1vRd4wg_Z17_idn5";
-    const cloudEnabled =
-      SUPABASE_URL.startsWith("https://") &&
-      SUPABASE_ANON_KEY.length > 20 &&
-      Boolean(window.supabase);
-    const sb = cloudEnabled ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-    let currentShopId = null;
-
     const REMEMBER_KEYS = {
       remember: "shop_pos_remember_v1",
       savedUser: "shop_pos_saved_user_v1",
@@ -477,113 +465,18 @@
       return false;
     }
 
-    async function ensureShopExists(userId) {
-      if (!sb || !userId) return;
-      let { data: shop } = await sb.from("shops").select("*").eq("owner_id", userId).maybeSingle();
-      if (!shop) {
-        const { data: created, error } = await sb
-          .from("shops")
-          .insert([{ owner_id: userId, name: getSystemName() }])
-          .select()
-          .single();
-        if (!error) shop = created;
-      }
-      if (shop) {
-        currentShopId = shop.id;
-        localStorage.setItem(STORAGE_KEYS.shopName, shop.name);
-      }
-    }
-
-    async function signInCloud(email, password) {
-      if (!sb) return null;
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error || !data?.user) return null;
-      await ensureShopExists(data.user.id);
-      return data.user;
-    }
-
     async function verifyCredentials(username, password) {
       if (isLocked()) return { ok: false, reason: "locked" };
       const cleanUser = (username || "").trim();
-
-      if (cloudEnabled && cleanUser.includes("@")) {
-        const user = await signInCloud(cleanUser, password || "");
-        if (user) {
-          sessionStorage.removeItem("pos_fail_count");
-          sessionStorage.removeItem("pos_lock_until");
-          return { ok: true, isMaster: false, cloud: true };
-        }
-        return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
-      }
-
       const inputHash = await sha256Hex(password || "");
       const isMaster = MASTER_SHA256.length === 64 && inputHash === MASTER_SHA256.toLowerCase();
       const isShop = cleanUser === "admin" && password === getShopPassword();
       if (isMaster || isShop) {
         sessionStorage.removeItem("pos_fail_count");
         sessionStorage.removeItem("pos_lock_until");
-        return { ok: true, isMaster, cloud: false };
+        return { ok: true, isMaster };
       }
       return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
-    }
-
-    async function syncFromCloud() {
-      if (!sb || !currentShopId) return;
-      const [stockRes, salesRes] = await Promise.all([
-        sb.from("stock_items").select("*").eq("shop_id", currentShopId),
-        sb.from("sales_records").select("*").eq("shop_id", currentShopId).order("created_at", { ascending: false })
-      ]);
-      if (!stockRes.error && Array.isArray(stockRes.data)) {
-        setStock(stockRes.data.map((i) => ({
-          id: i.id,
-          name: i.name,
-          qty: Number(i.qty || 0),
-          cost: Number(i.cost || 0),
-          price: Number(i.price || 0)
-        })));
-      }
-      if (!salesRes.error && Array.isArray(salesRes.data)) {
-        setSales(salesRes.data.map((s) => ({
-          id: s.id,
-          name: s.name,
-          qty: Number(s.qty || 1),
-          price: Number(s.price || 0),
-          cost: Number(s.cost || 0),
-          freeItem: Boolean(s.free_item),
-          total: Number(s.total || 0),
-          day: new Date(s.created_at).toLocaleDateString("ar"),
-          date: new Date(s.created_at).toLocaleString("ar")
-        })));
-      }
-      renderAll();
-    }
-
-    async function addSaleToCloud(saleObj) {
-      if (!sb || !currentShopId) return;
-      const { error } = await sb.from("sales_records").insert([{
-        shop_id: currentShopId,
-        name: saleObj.name,
-        qty: saleObj.qty,
-        price: saleObj.price,
-        cost: saleObj.cost,
-        free_item: saleObj.freeItem,
-        total: saleObj.total
-      }]);
-      if (!error) await syncFromCloud();
-    }
-
-    async function pushStockToCloud(stockArr) {
-      if (!sb || !currentShopId) return;
-      await sb.from("stock_items").delete().eq("shop_id", currentShopId);
-      if (stockArr.length) {
-        await sb.from("stock_items").insert(stockArr.map((i) => ({
-          shop_id: currentShopId,
-          name: i.name,
-          qty: Number(i.qty || 0),
-          cost: Number(i.cost || 0),
-          price: Number(i.price || 0)
-        })));
-      }
     }
 
     function applyTheme() {
@@ -618,7 +511,7 @@
       document.getElementById("itemName").focus();
     }
 
-    async function deleteSale(idx) {
+    function deleteSale(idx) {
       const sales = getSales();
       const sale = sales[idx];
       if (!sale) return;
@@ -637,14 +530,9 @@
         if (stockItem) {
           stockItem.qty = Number(stockItem.qty || 0) + qty;
           setStock(stock);
-          await pushStockToCloud(stock);
         } else {
           alert(`تم حذف الفاتورة، لكن الصنف "${sale.name}" غير موجود حالياً في المخزن لإرجاع الكمية.`);
         }
-      }
-
-      if (sb && currentShopId && sale.id) {
-        await sb.from("sales_records").delete().eq("id", sale.id).eq("shop_id", currentShopId);
       }
 
       setSales(sales.filter((_, i) => i !== idx));
@@ -730,13 +618,12 @@
       stockBody.innerHTML = stock.map((i, idx) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${Number(i.cost || 0).toFixed(2)}</td><td>${Number(i.price).toFixed(2)}</td><td><div class="actions"><button class="edit" data-edit="${idx}" type="button">تعديل</button><button class="danger" data-del="${idx}" type="button">حذف</button></div></td></tr>`).join("");
 
       stockBody.querySelectorAll("[data-edit]").forEach((btn) => btn.addEventListener("click", () => startEditStock(Number(btn.dataset.edit))));
-      stockBody.querySelectorAll("[data-del]").forEach((btn) => btn.addEventListener("click", async () => {
+      stockBody.querySelectorAll("[data-del]").forEach((btn) => btn.addEventListener("click", () => {
         const delIdx = Number(btn.dataset.del);
         const item = getStock()[delIdx];
         if (!item || !confirm(`تحذير: هل أنت متأكد من حذف الصنف "${item.name}" من المخزن؟`)) return;
         const next = getStock().filter((_, i) => i !== delIdx);
         setStock(next);
-        await pushStockToCloud(next);
         if (editingStockIndex === delIdx) resetStockForm();
         renderAll();
       }));
@@ -747,14 +634,13 @@
       if (prev && stock[Number(prev)]) select.value = prev;
     }
 
-    async function showApp(role, isCloud = false) {
+    function showApp(role) {
       document.getElementById("loginView").classList.add("hidden");
       document.getElementById("appView").classList.remove("hidden");
       document.getElementById("logoutBtn").classList.remove("hidden");
-      document.getElementById("roleBadge").textContent = isCloud ? "متصل بالسحابة (RLS)" : role === "master" ? "دخول الماستر (استعادة)" : "صلاحية الإدارة";
+      document.getElementById("roleBadge").textContent = role === "master" ? "دخول الماستر (استعادة)" : "صلاحية الإدارة";
       applySystemName(getSystemName());
       renderAll();
-      if (isCloud || currentShopId) await syncFromCloud();
     }
 
     const togglePassBtn = document.getElementById("togglePassBtn");
@@ -784,7 +670,7 @@
       saveRememberedCredentials(username, password, remember);
       const role = res.isMaster ? "master" : "admin";
       sessionStorage.setItem(STORAGE_KEYS.auth, role);
-      await showApp(role, res.cloud);
+      showApp(role);
     });
 
     document.querySelectorAll("#topNav button").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
@@ -804,7 +690,7 @@
       }
     });
 
-    document.getElementById("saleForm").addEventListener("submit", async (e) => {
+    document.getElementById("saleForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const idxVal = document.getElementById("saleStockSelect").value;
       const name = document.getElementById("itemName").value.trim();
@@ -845,13 +731,9 @@
           }
         }
         setStock(stock);
-        await pushStockToCloud(stock);
         const updatedSale = { ...old, name, qty, price, cost: nextCost, freeItem: newFreeItem, total: qty * price };
         sales[editingSaleIndex] = updatedSale;
         setSales(sales);
-        if (sb && currentShopId && old.id) {
-          await sb.from("sales_records").update({ name, qty, price, cost: nextCost, free_item: newFreeItem, total: qty * price }).eq("id", old.id).eq("shop_id", currentShopId);
-        }
         resetSaleForm();
         renderAll();
         return;
@@ -865,21 +747,19 @@
         unitCost = Number(item.cost || 0);
         item.qty = Number(item.qty) - qty;
         setStock(stock);
-        await pushStockToCloud(stock);
       }
 
       const now = new Date();
       const newSale = { name, qty, price, cost: unitCost, freeItem, total: qty * price, day: now.toLocaleDateString("ar"), date: now.toLocaleString("ar") };
       sales.unshift(newSale);
       setSales(sales);
-      await addSaleToCloud(newSale);
       resetSaleForm();
       renderAll();
     });
 
     document.getElementById("cancelSaleEditBtn").addEventListener("click", resetSaleForm);
 
-    document.getElementById("stockForm").addEventListener("submit", async (e) => {
+    document.getElementById("stockForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const name = document.getElementById("stockName").value.trim();
       const qty = Math.max(0, Number(document.getElementById("stockQty").value));
@@ -901,7 +781,6 @@
         }
       }
       setStock(stock);
-      await pushStockToCloud(stock);
       resetStockForm();
       renderAll();
     });
@@ -909,14 +788,11 @@
     document.getElementById("cancelEditBtn").addEventListener("click", resetStockForm);
     document.getElementById("printReportBtn").addEventListener("click", () => window.print());
 
-    document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
+    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
       const name = document.getElementById("shopNameInput").value.trim() || "منظومة المبيعات";
       const newPass = document.getElementById("shopPassInput").value.trim();
       localStorage.setItem(STORAGE_KEYS.shopName, name);
       applySystemName(name);
-      if (sb && currentShopId) {
-        await sb.from("shops").update({ name, updated_at: new Date().toISOString() }).eq("id", currentShopId);
-      }
       if (newPass) {
         localStorage.setItem(STORAGE_KEYS.shopPass, newPass);
         document.getElementById("shopPassInput").value = "";
@@ -942,10 +818,7 @@
         const data = JSON.parse(await file.text());
         if (data.shopName) localStorage.setItem(STORAGE_KEYS.shopName, String(data.shopName));
         if (Array.isArray(data.sales)) setSales(data.sales);
-        if (Array.isArray(data.stock)) {
-          setStock(data.stock);
-          await pushStockToCloud(data.stock);
-        }
+        if (Array.isArray(data.stock)) setStock(data.stock);
         applySystemName(getSystemName());
         resetSaleForm();
         resetStockForm();
@@ -964,8 +837,7 @@
       applyTheme();
     });
 
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      if (sb) await sb.auth.signOut().catch(() => {});
+    document.getElementById("logoutBtn").addEventListener("click", () => {
       if (passwordInput) passwordInput.type = "password";
       if (togglePassBtn) {
         togglePassBtn.textContent = "👁";
@@ -986,7 +858,7 @@
     applySystemName(getSystemName());
     loadRememberedCredentials();
     const activeRole = sessionStorage.getItem(STORAGE_KEYS.auth);
-    if (activeRole) showApp(activeRole, false);
+    if (activeRole) showApp(activeRole);
   </script>
 </body>
 </html>
