@@ -12,7 +12,6 @@
       --bg: #0f1714;
       --card: #16221d;
       --accent: #34d399;
-      --accent-dark: #059669;
       --text: #ecfdf5;
       --muted: #9ca3af;
       --danger: #f87171;
@@ -22,7 +21,6 @@
       --bg: #f3f6f4;
       --card: #ffffff;
       --accent: #059669;
-      --accent-dark: #047857;
       --text: #111827;
       --muted: #4b5563;
       --danger: #dc2626;
@@ -34,86 +32,67 @@
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 16px;
+      padding: 16px 16px 86px;
     }
     .topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      max-width: 920px;
-      margin: 0 auto 18px;
+      max-width: 980px;
+      margin: 0 auto 14px;
       gap: 10px;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 1.1rem;
-    }
-    .brand img {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      object-fit: cover;
-      background: #fff;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .brand img { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; background: #fff; }
     .card {
-      max-width: 920px;
-      margin: 0 auto 16px;
+      max-width: 980px;
+      margin: 0 auto 14px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 20px;
+      padding: 18px;
     }
     .login-card { max-width: 420px; margin-top: 32px; }
     label { display: block; margin: 10px 0 6px; font-size: 0.9rem; color: var(--muted); }
-    input, button {
+    input, select, button {
       width: 100%;
       padding: 11px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       font-size: 0.95rem;
     }
-    input {
-      background: var(--bg);
-      color: var(--text);
-    }
-    button {
-      background: var(--accent);
-      color: #06281e;
-      font-weight: 700;
-      border: none;
-      cursor: pointer;
-      margin-top: 12px;
-    }
-    button.secondary {
-      background: transparent;
-      color: var(--text);
-      border: 1px solid var(--border);
-      width: auto;
-      margin-top: 0;
-      padding: 8px 12px;
-    }
+    input, select { background: var(--bg); color: var(--text); }
+    button { background: var(--accent); color: #06281e; font-weight: 700; border: none; cursor: pointer; margin-top: 10px; }
+    button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); width: auto; margin-top: 0; padding: 8px 12px; }
+    button.danger { background: var(--danger); color: #fff; width: auto; margin-top: 0; padding: 6px 10px; font-size: 0.85rem; }
     .error { color: var(--danger); font-size: 0.9rem; margin-top: 10px; min-height: 20px; }
-    .badge {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      background: rgba(52, 211, 153, 0.15);
-      color: var(--accent);
-      margin-bottom: 10px;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-top: 12px;
-    }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; background: rgba(52, 211, 153, 0.15); color: var(--accent); margin-bottom: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 10px; }
+    .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .stat .num { font-size: 1.35rem; font-weight: 800; margin-top: 6px; color: var(--accent); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.9rem; }
     th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: right; }
+    .nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 6px;
+      gap: 4px;
+      z-index: 20;
+    }
+    .nav button {
+      margin: 0;
+      padding: 8px 4px;
+      font-size: 0.82rem;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 8px;
+    }
+    .nav button.active { background: rgba(52, 211, 153, 0.18); color: var(--accent); }
     .hidden { display: none; }
   </style>
 </head>
@@ -135,61 +114,115 @@
     <form id="loginForm">
       <label for="username">اسم المستخدم</label>
       <input id="username" type="text" value="admin" autocomplete="username" required />
-
       <label for="password">كلمة المرور</label>
       <input id="password" type="password" autocomplete="current-password" required />
-
       <button type="submit">دخول</button>
       <div class="error" id="loginError"></div>
     </form>
   </div>
 
-  <!-- لوحة المنظومة -->
+  <!-- المنظومة -->
   <div id="appView" class="hidden">
-    <div class="card">
-      <div class="badge" id="roleBadge">صلاحية الإدارة</div>
-      <div class="grid">
-        <div>
-          <label for="shopNameInput">اسم المحل</label>
-          <input id="shopNameInput" type="text" />
-        </div>
-        <div>
-          <label for="shopPassInput">كلمة مرور المحل الجديدة</label>
-          <input id="shopPassInput" type="password" placeholder="اتركها فارغة لعدم التغيير" />
+    <!-- 1. الرئيسية -->
+    <section id="tab-home" class="tab-section">
+      <div class="card">
+        <div class="badge" id="roleBadge">صلاحية الإدارة</div>
+        <h3 style="margin:0 0 8px;">ملخص المنظومة</h3>
+        <div class="grid">
+          <div class="stat"><div>إجمالي المبيعات</div><div class="num" id="statTotalSales">0</div></div>
+          <div class="stat"><div>عدد الفواتير</div><div class="num" id="statInvoices">0</div></div>
+          <div class="stat"><div>أصناف المخزن</div><div class="num" id="statStockItems">0</div></div>
+          <div class="stat"><div>أصناف منخفضة</div><div class="num" id="statLowStock">0</div></div>
         </div>
       </div>
-      <div class="row">
-        <button class="secondary" id="saveSettingsBtn" type="button">حفظ إعدادات المحل</button>
-        <button class="secondary" id="exportBtn" type="button">تصدير نسخة احتياطية (JSON)</button>
-        <label class="secondary" style="cursor:pointer; margin:0;">
-          استيراد نسخة احتياطية
-          <input id="importFile" type="file" accept="application/json" style="display:none;" />
-        </label>
-      </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <h3 style="margin:0 0 8px;">إضافة عملية بيع</h3>
-      <form id="saleForm" class="grid">
-        <input id="itemName" type="text" placeholder="اسم الصنف" required />
-        <input id="itemPrice" type="number" step="0.01" placeholder="المبلغ" required />
-        <button type="submit" style="margin:0;">تسجيل البيع</button>
-      </form>
-      <table>
-        <thead>
-          <tr>
-            <th>الصنف</th>
-            <th>المبلغ</th>
-            <th>التاريخ</th>
-          </tr>
-        </thead>
-        <tbody id="salesBody"></tbody>
-      </table>
-    </div>
+    <!-- 2. بيع -->
+    <section id="tab-sell" class="tab-section hidden">
+      <div class="card">
+        <h3 style="margin:0 0 8px;">إضافة عملية بيع</h3>
+        <form id="saleForm" class="grid">
+          <select id="saleStockSelect">
+            <option value="">صنف حر (بدون خصم مخزن)</option>
+          </select>
+          <input id="itemName" type="text" placeholder="اسم الصنف" required />
+          <input id="itemQty" type="number" min="1" value="1" placeholder="الكمية" required />
+          <input id="itemPrice" type="number" step="0.01" placeholder="سعر الوحدة" required />
+          <button type="submit" style="margin:0;">تسجيل البيع</button>
+        </form>
+        <table>
+          <thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th><th>التاريخ</th></tr></thead>
+          <tbody id="salesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. المخزن -->
+    <section id="tab-stock" class="tab-section hidden">
+      <div class="card">
+        <h3 style="margin:0 0 8px;">إدارة المخزن</h3>
+        <form id="stockForm" class="grid">
+          <input id="stockName" type="text" placeholder="اسم الصنف" required />
+          <input id="stockQty" type="number" min="0" placeholder="الكمية المتوفرة" required />
+          <input id="stockPrice" type="number" step="0.01" placeholder="سعر البيع" required />
+          <button type="submit" style="margin:0;">حفظ / إضافة للمخزن</button>
+        </form>
+        <table>
+          <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>إجراء</th></tr></thead>
+          <tbody id="stockBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. التقارير -->
+    <section id="tab-reports" class="tab-section hidden">
+      <div class="card">
+        <h3 style="margin:0 0 8px;">التقارير</h3>
+        <div class="grid">
+          <div class="stat"><div>مبيعات اليوم</div><div class="num" id="repToday">0</div></div>
+          <div class="stat"><div>قيمة المخزون التقديرية</div><div class="num" id="repStockValue">0</div></div>
+        </div>
+        <div class="row">
+          <button class="secondary" id="printReportBtn" type="button">طباعة / حفظ PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. الإعدادات -->
+    <section id="tab-settings" class="tab-section hidden">
+      <div class="card">
+        <h3 style="margin:0 0 8px;">إعدادات المحل والنسخ الاحتياطي</h3>
+        <div class="grid">
+          <div>
+            <label for="shopNameInput">اسم المحل</label>
+            <input id="shopNameInput" type="text" />
+          </div>
+          <div>
+            <label for="shopPassInput">كلمة مرور المحل الجديدة</label>
+            <input id="shopPassInput" type="password" placeholder="اتركها فارغة لعدم التغيير" />
+          </div>
+        </div>
+        <div class="row">
+          <button class="secondary" id="saveSettingsBtn" type="button">حفظ الإعدادات</button>
+          <button class="secondary" id="exportBtn" type="button">تصدير نسخة احتياطية (JSON)</button>
+          <label class="secondary" style="cursor:pointer; margin:0;">
+            استيراد نسخة احتياطية
+            <input id="importFile" type="file" accept="application/json" style="display:none;" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <nav class="nav" id="bottomNav">
+      <button type="button" data-tab="home" class="active">الرئيسية</button>
+      <button type="button" data-tab="sell">بيع</button>
+      <button type="button" data-tab="stock">المخزن</button>
+      <button type="button" data-tab="reports">التقارير</button>
+      <button type="button" data-tab="settings">الإعدادات</button>
+    </nav>
   </div>
 
   <script>
-    // بصمة SHA-256 لكلمة الماستر الخاصة بك (64 حرفاً صغيرة)
     const MASTER_SHA256 = "249958f3ea0ed2dad6131e16f577790df8c201e4a649396c49145ca1599a89f6";
     const MAX_ATTEMPTS = 5;
     const LOCK_SECONDS = 60;
@@ -197,24 +230,26 @@
     const STORAGE_KEYS = {
       auth: "shop_pos_auth_v1",
       sales: "shop_pos_sales_v1",
+      stock: "shop_pos_stock_v1",
       shopName: "shop_pos_name_v1",
       shopPass: "shop_pos_pass_v1",
       theme: "shop_pos_theme_v1"
     };
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
     async function sha256Hex(text) {
       const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
       return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
     }
 
-    function getShopPassword() {
-      return localStorage.getItem(STORAGE_KEYS.shopPass) || "1234";
-    }
+    function getShopPassword() { return localStorage.getItem(STORAGE_KEYS.shopPass) || "1234"; }
+    function getSales() { return JSON.parse(localStorage.getItem(STORAGE_KEYS.sales) || "[]"); }
+    function getStock() { return JSON.parse(localStorage.getItem(STORAGE_KEYS.stock) || "[]"); }
+    function setSales(v) { localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(v)); }
+    function setStock(v) { localStorage.setItem(STORAGE_KEYS.stock, JSON.stringify(v)); }
 
-    function isLocked() {
-      const until = Number(sessionStorage.getItem("pos_lock_until") || "0");
-      return Date.now() < until;
-    }
+    function isLocked() { return Date.now() < Number(sessionStorage.getItem("pos_lock_until") || "0"); }
 
     function registerFailure() {
       const count = Number(sessionStorage.getItem("pos_fail_count") || "0") + 1;
@@ -231,57 +266,89 @@
       if (isLocked()) return { ok: false, reason: "locked" };
       const cleanUser = (username || "").trim();
       const inputHash = await sha256Hex(password || "");
-      const isMaster =
-        MASTER_SHA256.length === 64 &&
-        inputHash === MASTER_SHA256.toLowerCase();
+      const isMaster = MASTER_SHA256.length === 64 && inputHash === MASTER_SHA256.toLowerCase();
       const isShop = cleanUser === "admin" && password === getShopPassword();
-
       if (isMaster || isShop) {
         sessionStorage.removeItem("pos_fail_count");
         sessionStorage.removeItem("pos_lock_until");
         return { ok: true, isMaster };
       }
-      const lockedNow = registerFailure();
-      return { ok: false, reason: lockedNow ? "locked" : "invalid" };
+      return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
     }
 
     function applyTheme() {
-      const mode = localStorage.getItem(STORAGE_KEYS.theme) || "dark";
-      document.body.classList.toggle("light", mode === "light");
+      document.body.classList.toggle("light", (localStorage.getItem(STORAGE_KEYS.theme) || "dark") === "light");
     }
 
-    function renderSales() {
-      const sales = JSON.parse(localStorage.getItem(STORAGE_KEYS.sales) || "[]");
-      const tbody = document.getElementById("salesBody");
-      tbody.innerHTML = sales
-        .map((s) => `<tr><td>${s.name}</td><td>${s.price}</td><td>${s.date}</td></tr>`)
+    function switchTab(tab) {
+      document.querySelectorAll(".tab-section").forEach((el) => el.classList.add("hidden"));
+      document.getElementById("tab-" + tab).classList.remove("hidden");
+      document.querySelectorAll("#bottomNav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      renderAll();
+    }
+
+    function renderAll() {
+      const sales = getSales();
+      const stock = getStock();
+      const totalSales = sales.reduce((sum, s) => sum + Number(s.total || 0), 0);
+      const todayStr = new Date().toLocaleDateString("ar");
+      const todaySales = sales.filter((s) => s.day === todayStr).reduce((sum, s) => sum + Number(s.total || 0), 0);
+      const lowStock = stock.filter((i) => Number(i.qty) <= 3).length;
+      const stockValue = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.price), 0);
+
+      document.getElementById("statTotalSales").textContent = totalSales.toFixed(2);
+      document.getElementById("statInvoices").textContent = sales.length;
+      document.getElementById("statStockItems").textContent = stock.length;
+      document.getElementById("statLowStock").textContent = lowStock;
+      document.getElementById("repToday").textContent = todaySales.toFixed(2);
+      document.getElementById("repStockValue").textContent = stockValue.toFixed(2);
+
+      document.getElementById("salesBody").innerHTML = sales
+        .map((s) => `<tr><td>${esc(s.name)}</td><td>${s.qty}</td><td>${Number(s.total).toFixed(2)}</td><td>${esc(s.date)}</td></tr>`)
         .join("");
+
+      const stockBody = document.getElementById("stockBody");
+      stockBody.innerHTML = stock
+        .map((i, idx) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${Number(i.price).toFixed(2)}</td><td><button class="danger" data-del="${idx}" type="button">حذف</button></td></tr>`)
+        .join("");
+      stockBody.querySelectorAll("[data-del]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = getStock().filter((_, i) => i !== Number(btn.dataset.del));
+          setStock(next);
+          renderAll();
+        });
+      });
+
+      const select = document.getElementById("saleStockSelect");
+      const prev = select.value;
+      select.innerHTML = '<option value="">صنف حر (بدون خصم مخزن)</option>' + stock
+        .map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`)
+        .join("");
+      if (prev) select.value = prev;
     }
 
     function showApp(role) {
       document.getElementById("loginView").classList.add("hidden");
       document.getElementById("appView").classList.remove("hidden");
       document.getElementById("logoutBtn").classList.remove("hidden");
-      document.getElementById("roleBadge").textContent =
-        role === "master" ? "دخول الماستر (استعادة)" : "صلاحية الإدارة";
-      const savedName = localStorage.getItem(STORAGE_KEYS.shopName) || "منظومة المبيعات";
-      document.getElementById("shopTitle").textContent = savedName;
-      document.getElementById("shopNameInput").value = savedName;
-      renderSales();
+      document.getElementById("roleBadge").textContent = role === "master" ? "دخول الماستر (استعادة)" : "صلاحية الإدارة";
+      const name = localStorage.getItem(STORAGE_KEYS.shopName) || "منظومة المبيعات";
+      document.getElementById("shopTitle").textContent = name;
+      document.getElementById("shopNameInput").value = name;
+      renderAll();
     }
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const user = document.getElementById("username").value;
-      const pass = document.getElementById("password").value;
+      const res = await verifyCredentials(
+        document.getElementById("username").value,
+        document.getElementById("password").value
+      );
       const err = document.getElementById("loginError");
-      const res = await verifyCredentials(user, pass);
-
       if (!res.ok) {
-        err.textContent =
-          res.reason === "locked"
-            ? `تم القفل مؤقتاً لمدة ${LOCK_SECONDS} ثانية بسبب محاولات متكررة.`
-            : "اسم المستخدم أو كلمة المرور غير صحيحة";
+        err.textContent = res.reason === "locked"
+          ? `تم القفل مؤقتاً لمدة ${LOCK_SECONDS} ثانية بسبب محاولات متكررة.`
+          : "اسم المستخدم أو كلمة المرور غير صحيحة";
         return;
       }
       err.textContent = "";
@@ -290,34 +357,86 @@
       showApp(role);
     });
 
+    document.querySelectorAll("#bottomNav button").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById("saleStockSelect").addEventListener("change", (e) => {
+      const idx = e.target.value;
+      if (idx === "") return;
+      const item = getStock()[Number(idx)];
+      if (item) {
+        document.getElementById("itemName").value = item.name;
+        document.getElementById("itemPrice").value = item.price;
+      }
+    });
+
+    document.getElementById("saleForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const idxVal = document.getElementById("saleStockSelect").value;
+      const name = document.getElementById("itemName").value.trim();
+      const qty = Math.max(1, Number(document.getElementById("itemQty").value));
+      const price = Number(document.getElementById("itemPrice").value);
+      if (!name || Number.isNaN(price)) return;
+
+      const stock = getStock();
+      if (idxVal !== "") {
+        const item = stock[Number(idxVal)];
+        if (!item || Number(item.qty) < qty) {
+          alert("الكمية غير متوفرة في المخزن.");
+          return;
+        }
+        item.qty = Number(item.qty) - qty;
+        setStock(stock);
+      }
+
+      const sales = getSales();
+      const now = new Date();
+      sales.unshift({ name, qty, price, total: qty * price, day: now.toLocaleDateString("ar"), date: now.toLocaleString("ar") });
+      setSales(sales);
+      e.target.reset();
+      document.getElementById("itemQty").value = 1;
+      renderAll();
+    });
+
+    document.getElementById("stockForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("stockName").value.trim();
+      const qty = Math.max(0, Number(document.getElementById("stockQty").value));
+      const price = Number(document.getElementById("stockPrice").value);
+      if (!name || Number.isNaN(price)) return;
+      const stock = getStock();
+      const existing = stock.find((i) => i.name === name);
+      if (existing) {
+        existing.qty = Number(existing.qty) + qty;
+        existing.price = price;
+      } else {
+        stock.push({ name, qty, price });
+      }
+      setStock(stock);
+      e.target.reset();
+      renderAll();
+    });
+
+    document.getElementById("printReportBtn").addEventListener("click", () => window.print());
+
     document.getElementById("saveSettingsBtn").addEventListener("click", () => {
       const name = document.getElementById("shopNameInput").value.trim() || "منظومة المبيعات";
-      const newPass = document.getElementById("shopPassInput").value;
+      const newPass = document.getElementById("shopPassInput").value.trim();
       localStorage.setItem(STORAGE_KEYS.shopName, name);
       document.getElementById("shopTitle").textContent = name;
-      if (newPass.trim()) {
-        localStorage.setItem(STORAGE_KEYS.shopPass, newPass.trim());
+      if (newPass) {
+        localStorage.setItem(STORAGE_KEYS.shopPass, newPass);
         document.getElementById("shopPassInput").value = "";
       }
       alert("تم حفظ إعدادات المحل.");
     });
 
-    document.getElementById("saleForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const name = document.getElementById("itemName").value.trim();
-      const price = Number(document.getElementById("itemPrice").value);
-      if (!name || Number.isNaN(price)) return;
-      const sales = JSON.parse(localStorage.getItem(STORAGE_KEYS.sales) || "[]");
-      sales.unshift({ name, price, date: new Date().toLocaleString("ar") });
-      localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(sales));
-      e.target.reset();
-      renderSales();
-    });
-
     document.getElementById("exportBtn").addEventListener("click", () => {
       const payload = {
         shopName: localStorage.getItem(STORAGE_KEYS.shopName) || "منظومة المبيعات",
-        sales: JSON.parse(localStorage.getItem(STORAGE_KEYS.sales) || "[]"),
+        sales: getSales(),
+        stock: getStock(),
         exportedAt: new Date().toISOString()
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -334,16 +453,17 @@
       if (!file) return;
       const data = JSON.parse(await file.text());
       if (data.shopName) localStorage.setItem(STORAGE_KEYS.shopName, data.shopName);
-      if (Array.isArray(data.sales)) localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(data.sales));
-      document.getElementById("shopTitle").textContent = localStorage.getItem(STORAGE_KEYS.shopName);
-      document.getElementById("shopNameInput").value = localStorage.getItem(STORAGE_KEYS.shopName);
-      renderSales();
+      if (Array.isArray(data.sales)) setSales(data.sales);
+      if (Array.isArray(data.stock)) setStock(data.stock);
+      document.getElementById("shopTitle").textContent = localStorage.getItem(STORAGE_KEYS.shopName) || "منظومة المبيعات";
+      document.getElementById("shopNameInput").value = document.getElementById("shopTitle").textContent;
+      renderAll();
       alert("تم استيراد النسخة الاحتياطية.");
     });
 
     document.getElementById("themeBtn").addEventListener("click", () => {
-      const current = localStorage.getItem(STORAGE_KEYS.theme) || "dark";
-      localStorage.setItem(STORAGE_KEYS.theme, current === "dark" ? "light" : "dark");
+      const next = (localStorage.getItem(STORAGE_KEYS.theme) || "dark") === "dark" ? "light" : "dark";
+      localStorage.setItem(STORAGE_KEYS.theme, next);
       applyTheme();
     });
 
