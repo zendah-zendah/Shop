@@ -1,4 +1,4 @@
-const CACHE_NAME = "shop-pos-cache-v7";
+const CACHE_NAME = "shop-pos-cache-v4";
 const ASSETS = [
   "/Shop/",
   "/Shop/index.html",
