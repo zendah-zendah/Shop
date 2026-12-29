@@ -219,6 +219,14 @@
       text-align: right;
       white-space: nowrap;
     }
+    tfoot td {
+      font-weight: 800;
+      color: var(--accent);
+      border-top: 2px solid var(--border);
+      border-bottom: none;
+      padding-top: 9px;
+      background: rgba(52, 211, 153, 0.08);
+    }
     .hidden { display: none; }
   </style>
 </head>
@@ -361,6 +369,15 @@
                 </tr>
               </thead>
               <tbody id="reportSalesBody"></tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="2">الإجمالي</td>
+                  <td id="reportTotalQty">0</td>
+                  <td id="reportTotalAmount">0.00</td>
+                  <td id="reportTotalProfit">0.00</td>
+                  <td colspan="2"></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
@@ -940,12 +957,17 @@
       const indexedSales = sales.map((s, idx) => ({ sale: s, idx }));
       const filteredSales = indexedSales.filter(({ sale }) => isSaleInRange(sale, activeDateFrom, activeDateTo));
 
+      const rangeQtyTotal = filteredSales.reduce((sum, { sale }) => sum + Number(sale.qty || 1), 0);
       const rangeSalesTotal = filteredSales.reduce((sum, { sale }) => sum + Number(sale.total ?? sale.price ?? 0), 0);
       const rangeProfitTotal = filteredSales.reduce((sum, { sale }) => sum + calcSaleProfit(sale), 0);
 
       document.getElementById("rangeSales").textContent = rangeSalesTotal.toFixed(2);
       document.getElementById("rangeProfit").textContent = rangeProfitTotal.toFixed(2);
       document.getElementById("rangeCount").textContent = filteredSales.length;
+
+      document.getElementById("reportTotalQty").textContent = rangeQtyTotal;
+      document.getElementById("reportTotalAmount").textContent = rangeSalesTotal.toFixed(2);
+      document.getElementById("reportTotalProfit").textContent = rangeProfitTotal.toFixed(2);
 
       const summaryEl = document.getElementById("rangeSummaryText");
       if (summaryEl) {
