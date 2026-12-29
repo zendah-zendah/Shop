@@ -788,6 +788,7 @@
     let stockSyncTimer = null;
     let shopSyncTimer = null;
     let pendingStockCloud = false;
+    let pendingAccountsCloud = false;
     let activeDateFrom = "";
     let activeDateTo = "";
 
@@ -1291,7 +1292,7 @@
       if (!cloudUid) return;
       try {
         await setDoc(doc(db, "shops", cloudUid), { ownerId: cloudUid, name, updatedAt: new Date().toISOString() }, { merge: true });
-        setSyncStatus("تم الحفظ التلقائي في السحابة.");
+        setSyncStatus("المزامنة التلقائية نشطة.");
       } catch {
         setSyncStatus("بانتظار الاتصال لحفظ الإعدادات في السحابة.");
       }
@@ -1321,7 +1322,7 @@
         });
         await batch.commit();
         pendingStockCloud = false;
-        setSyncStatus("تمت مزامنة المخزن تلقائياً مع السحابة.");
+        setSyncStatus("المزامنة التلقائية نشطة.");
       } catch {
         pendingStockCloud = true;
       }
@@ -1343,7 +1344,7 @@
           freeItem: Boolean(saleObj.freeItem), total: Number(saleObj.total || 0),
           createdAt: saleObj.createdAt || new Date().toISOString()
         });
-        setSyncStatus("تم حفظ الفاتورة تلقائياً في السحابة.");
+        setSyncStatus("المزامنة التلقائية نشطة.");
         return ref.id;
       } catch {
         setSyncStatus("محفوظ محلياً — ستُرفع الفاتورة عند عودة الاتصال.");
@@ -1356,12 +1357,12 @@
       await updateDoc(doc(db, "sales_records", cloudId), {
         name: saleObj.name, qty: Number(saleObj.qty || 1), price: Number(saleObj.price || 0),
         cost: Number(saleObj.cost || 0), freeItem: Boolean(saleObj.freeItem), total: Number(saleObj.total || 0)
-      }).then(() => setSyncStatus("تم تحديث الفاتورة في السحابة.")).catch(() => {});
+      }).then(() => setSyncStatus("المزامنة التلقائية نشطة.")).catch(() => {});
     }
 
     async function deleteSaleCloud(cloudId) {
       if (!cloudUid || !cloudId) return;
-      await deleteDoc(doc(db, "sales_records", cloudId)).then(() => setSyncStatus("تم حذف الفاتورة من السحابة.")).catch(() => {});
+      await deleteDoc(doc(db, "sales_records", cloudId)).then(() => setSyncStatus("المزامنة التلقائية نشطة.")).catch(() => {});
     }
 
     async function addAccountCloud(entry) {
@@ -1376,10 +1377,13 @@
           note: entry.note || "",
           createdAt: entry.createdAt || new Date().toISOString()
         });
-        setSyncStatus("تم حفظ قيد الحساب تلقائياً في السحابة.");
+        pendingAccountsCloud = false;
+        setSyncStatus("المزامنة التلقائية نشطة.");
         return ref.id;
-      } catch {
-        setSyncStatus("محفوظ محلياً في سجل الحسابات — سيُرفع عند عودة الاتصال.");
+      } catch (err) {
+        console.error("Account cloud sync error:", err);
+        pendingAccountsCloud = true;
+        setSyncStatus("محفوظ محلياً — تعذّر الرفع الفوري إلى السحابة.");
         return null;
       }
     }
@@ -1392,12 +1396,42 @@
         clause: entry.clause,
         amount: Number(entry.amount || 0),
         note: entry.note || ""
-      }).then(() => setSyncStatus("تم تحديث قيد الحساب في السحابة.")).catch(() => {});
+      }).then(() => {
+        pendingAccountsCloud = false;
+        setSyncStatus("المزامنة التلقائية نشطة.");
+      }).catch((err) => {
+        console.error("Account cloud update error:", err);
+        pendingAccountsCloud = true;
+      });
     }
 
     async function deleteAccountCloud(cloudId) {
       if (!cloudUid || !cloudId) return;
-      await deleteDoc(doc(db, "account_entries", cloudId)).then(() => setSyncStatus("تم حذف قيد الحساب من السحابة.")).catch(() => {});
+      await deleteDoc(doc(db, "account_entries", cloudId)).then(() => {
+        setSyncStatus("المزامنة التلقائية نشطة.");
+      }).catch((err) => {
+        console.error("Account cloud delete error:", err);
+      });
+    }
+
+    async function flushPendingAccountsCloud() {
+      if (!cloudUid || !navigator.onLine) return;
+      const accounts = getAccounts();
+      let changed = false;
+      let failed = false;
+      for (let i = 0; i < accounts.length; i++) {
+        if (!accounts[i].cloudId) {
+          const id = await addAccountCloud(accounts[i]);
+          if (id) {
+            accounts[i].cloudId = id;
+            changed = true;
+          } else {
+            failed = true;
+          }
+        }
+      }
+      if (changed) setAccounts(accounts);
+      pendingAccountsCloud = failed;
     }
 
     function stopCloudListeners() {
@@ -1441,6 +1475,7 @@
         renderAll();
       });
       const unsubAccounts = onSnapshot(query(collection(db, "account_entries"), where("ownerId", "==", uid)), (snap) => {
+        if (pendingAccountsCloud) return;
         const cloudAccounts = snap.docs
           .map((d) => {
             const data = d.data();
@@ -1487,20 +1522,14 @@
           }
           setSales(localSales);
         }
-        const accSnap = await getDocs(query(collection(db, "account_entries"), where("ownerId", "==", cloudUid)));
-        if (accSnap.empty && getAccounts().length) {
-          const localAcc = getAccounts();
-          for (let i = 0; i < localAcc.length; i++) {
-            if (!localAcc[i].cloudId) {
-              const id = await addAccountCloud(localAcc[i]);
-              if (id) localAcc[i].cloudId = id;
-            }
-          }
-          setAccounts(localAcc);
-        }
+        await flushPendingAccountsCloud();
         startCloudListeners(cloudUid);
-        setSyncStatus("المزامنة التلقائية نشطة.");
-      } catch {}
+        if (!pendingAccountsCloud && !pendingStockCloud) {
+          setSyncStatus("المزامنة التلقائية نشطة.");
+        }
+      } catch (err) {
+        console.error("syncFromCloud error:", err);
+      }
     }
 
     async function verifyCredentials(username, password) {
@@ -1753,7 +1782,15 @@
         const updated = { ...old, type: activeTxType, accountName, clause, amount, note };
         accounts[editingAccountIndex] = updated;
         setAccounts(accounts);
-        if (old.cloudId) await updateAccountCloud(old.cloudId, updated);
+        if (old.cloudId) {
+          await updateAccountCloud(old.cloudId, updated);
+        } else {
+          const id = await addAccountCloud(updated);
+          if (id) {
+            updated.cloudId = id;
+            setAccounts(accounts);
+          }
+        }
         resetAccountForm();
         renderAll();
         return;
