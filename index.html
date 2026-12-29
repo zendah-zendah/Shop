@@ -2,11 +2,11 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>منظومة المبيعات</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>عالم التقنية</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="apple-touch-icon" href="icon.png" />
@@ -22,6 +22,7 @@
       --warn: #fbbf24;
       --border: #263830;
     }
+    html.light,
     body.light {
       --bg: #ffffff;
       --card: #ffffff;
@@ -39,21 +40,36 @@
     }
     html, body {
       margin: 0;
+      padding: 0;
+      min-height: 100dvh;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
-      padding: 12px;
       touch-action: manipulation;
       -webkit-text-size-adjust: 100%;
       text-size-adjust: 100%;
       overflow-x: hidden;
+      overscroll-behavior: none;
+    }
+    html.light,
+    html.light body,
+    body.light {
+      background: #ffffff !important;
+      color: #111827;
+    }
+    .page-wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
     }
     .topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      max-width: 980px;
-      margin: 0 auto 10px;
+      margin: 0 0 10px;
       gap: 10px;
     }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; min-width: 0; }
@@ -70,8 +86,7 @@
       user-select: none;
     }
     .nav {
-      max-width: 980px;
-      margin: 0 auto 14px;
+      margin: 0 0 14px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -97,15 +112,14 @@
     }
     .nav button.active { background: rgba(52, 211, 153, 0.18); color: var(--accent); font-weight: 700; }
     .card {
-      max-width: 980px;
-      margin: 0 auto 14px;
+      margin: 0 0 14px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 16px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
     }
-    .login-card { max-width: 420px; margin-top: 32px; }
+    .login-card { max-width: 420px; margin: 32px auto 0; }
     label { display: block; margin: 10px 0 6px; font-size: 0.9rem; color: var(--muted); }
     input, select, button {
       width: 100%;
@@ -153,7 +167,7 @@
     button.secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); width: auto; margin-top: 0; padding: 8px 12px; font-size: 14px; }
     button.edit { background: var(--warn); color: #1f1600; width: auto; margin-top: 0; padding: 6px 10px; font-size: 14px; }
     button.danger { background: var(--danger); color: #fff; width: auto; margin-top: 0; padding: 6px 10px; font-size: 14px; }
-    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .actions { display: flex; gap: 6px; flex-wrap: nowrap; }
     .qty-box { display: flex; align-items: center; gap: 6px; direction: ltr; }
     .qty-box input { text-align: center; flex: 1; min-width: 0; }
     .qty-btn {
@@ -196,174 +210,176 @@
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <div class="brand">
-      <img src="icon.png" alt="شعار المنظومة" />
-      <span id="shopTitle">منظومة المبيعات</span>
+  <div class="page-wrap">
+    <div class="topbar">
+      <div class="brand">
+        <img src="icon.png" alt="شعار المنظومة" />
+        <span id="shopTitle">عالم التقنية</span>
+      </div>
+      <div class="row" style="margin:0;">
+        <button class="secondary" id="themeBtn" type="button">الوضع</button>
+        <button class="secondary hidden" id="logoutBtn" type="button">خروج</button>
+      </div>
     </div>
-    <div class="row" style="margin:0;">
-      <button class="secondary" id="themeBtn" type="button">الوضع</button>
-      <button class="secondary hidden" id="logoutBtn" type="button">خروج</button>
-    </div>
-  </div>
 
-  <!-- شاشة الدخول -->
-  <div class="card login-card" id="loginView">
-    <h2 style="margin:0 0 8px;">تسجيل الدخول</h2>
-    <form id="loginForm">
-      <label for="username">اسم المستخدم</label>
-      <input id="username" type="text" value="admin" autocomplete="username" required />
-      <label for="password">كلمة المرور</label>
-      <div class="pass-wrap">
-        <input id="password" type="password" autocomplete="current-password" required />
-        <button
-          type="button"
-          class="pass-toggle"
-          id="togglePassBtn"
-          aria-label="إظهار كلمة المرور"
-          aria-pressed="false"
-        >👁</button>
-      </div>
-      <div class="row" style="justify-content: space-between; margin-top: 10px;">
-        <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer; color:var(--text);">
-          <input id="rememberMe" type="checkbox" style="margin:0;" />
-          <span>تذكر اسم المستخدم وكلمة المرور</span>
-        </label>
-      </div>
-      <button type="submit">دخول</button>
-      <div class="error" id="loginError"></div>
-    </form>
-  </div>
-
-  <!-- المنظومة -->
-  <div id="appView" class="hidden">
-    <nav class="nav" id="topNav">
-      <button type="button" data-tab="home" class="active">الرئيسية</button>
-      <button type="button" data-tab="sell">البيع</button>
-      <button type="button" data-tab="reports">التقارير</button>
-      <button type="button" data-tab="stock">المخزن</button>
-      <button type="button" data-tab="settings">الإعدادات</button>
-    </nav>
-
-    <section id="tab-home" class="tab-section">
-      <div class="card">
-        <div class="badge" id="roleBadge">صلاحية الإدارة</div>
-        <h3 style="margin:0 0 8px;">ملخص المنظومة</h3>
-        <div class="grid">
-          <div class="stat"><div>إجمالي المبيعات</div><div class="num" id="statTotalSales">0.00</div></div>
-          <div class="stat"><div>صافي الربح</div><div class="num" id="statNetProfit">0.00</div></div>
-          <div class="stat"><div>عدد الفواتير</div><div class="num" id="statInvoices">0</div></div>
-          <div class="stat"><div>أصناف المخزن</div><div class="num" id="statStockItems">0</div></div>
-          <div class="stat"><div>أصناف منخفضة</div><div class="num" id="statLowStock">0</div></div>
+    <!-- شاشة الدخول -->
+    <div class="card login-card" id="loginView">
+      <h2 style="margin:0 0 8px;">تسجيل الدخول</h2>
+      <form id="loginForm">
+        <label for="username">اسم المستخدم</label>
+        <input id="username" type="text" value="admin" autocomplete="username" required />
+        <label for="password">كلمة المرور</label>
+        <div class="pass-wrap">
+          <input id="password" type="password" autocomplete="current-password" required />
+          <button
+            type="button"
+            class="pass-toggle"
+            id="togglePassBtn"
+            aria-label="إظهار كلمة المرور"
+            aria-pressed="false"
+          >👁</button>
         </div>
-      </div>
-    </section>
-
-    <section id="tab-sell" class="tab-section hidden">
-      <div class="card">
-        <h3 id="saleFormTitle" style="margin:0 0 8px;">إضافة عملية بيع</h3>
-        <form id="saleForm" class="grid">
-          <select id="saleStockSelect">
-            <option value="">صنف حر (بدون خصم مخزن)</option>
-          </select>
-          <input id="itemName" type="text" placeholder="اسم الصنف" required />
-          <div class="qty-box" aria-label="الكمية">
-            <button type="button" class="qty-btn" id="qtyMinusBtn" aria-label="إنقاص الكمية">-</button>
-            <input id="itemQty" type="number" min="1" value="1" placeholder="الكمية" required />
-            <button type="button" class="qty-btn" id="qtyPlusBtn" aria-label="زيادة الكمية">+</button>
-          </div>
-          <input id="itemPrice" type="number" step="0.01" placeholder="سعر البيع" required />
-          <div class="actions">
-            <button id="saleSubmitBtn" type="submit" style="margin:0; flex:1;">تسجيل البيع</button>
-            <button id="cancelSaleEditBtn" class="secondary hidden" type="button">إلغاء</button>
-          </div>
-        </form>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th><th>التاريخ</th><th>إجراء</th></tr></thead>
-            <tbody id="salesBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-reports" class="tab-section hidden">
-      <div class="card">
-        <h3 style="margin:0 0 8px;">التقارير</h3>
-        <div class="grid">
-          <div class="stat"><div>مبيعات اليوم</div><div class="num" id="repToday">0.00</div></div>
-          <div class="stat"><div>صافي الربح الكلي</div><div class="num" id="repProfit">0.00</div></div>
-          <div class="stat"><div>قيمة المخزون (سعر البيع)</div><div class="num" id="repStockValue">0.00</div></div>
-          <div class="stat"><div>تكلفة المخزون (سعر الشراء)</div><div class="num" id="repStockCost">0.00</div></div>
-        </div>
-        <div class="row">
-          <button class="secondary" id="printReportBtn" type="button">طباعة / حفظ PDF</button>
-        </div>
-        <h4 style="margin:18px 0 6px;">سجل المبيعات التفصيلي</h4>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>الصنف</th>
-                <th>النوع</th>
-                <th>الكمية</th>
-                <th>الإجمالي</th>
-                <th>الربح</th>
-                <th>التاريخ</th>
-                <th>إجراء</th>
-              </tr>
-            </thead>
-            <tbody id="reportSalesBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-stock" class="tab-section hidden">
-      <div class="card">
-        <h3 id="stockFormTitle" style="margin:0 0 8px;">إدارة المخزن</h3>
-        <form id="stockForm" class="grid">
-          <input id="stockName" type="text" placeholder="اسم الصنف" required />
-          <input id="stockQty" type="number" min="0" placeholder="الكمية المتوفرة" required />
-          <input id="stockCost" type="number" step="0.01" min="0" placeholder="سعر الشراء" required />
-          <input id="stockPrice" type="number" step="0.01" min="0" placeholder="سعر البيع" required />
-          <div class="actions">
-            <button id="stockSubmitBtn" type="submit" style="margin:0; flex:1;">حفظ / إضافة للمخزن</button>
-            <button id="cancelEditBtn" class="secondary hidden" type="button">إلغاء</button>
-          </div>
-        </form>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>الصنف</th><th>الكمية</th><th>الشراء</th><th>البيع</th><th>إجراء</th></tr></thead>
-            <tbody id="stockBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-settings" class="tab-section hidden">
-      <div class="card">
-        <h3 style="margin:0 0 8px;">إعدادات المنظومة والنسخ الاحتياطي</h3>
-        <div class="grid">
-          <div>
-            <label for="shopNameInput">اسم المنظومة</label>
-            <input id="shopNameInput" type="text" placeholder="مثال: منظومة مبيعات المستقبل" />
-          </div>
-          <div>
-            <label for="shopPassInput">كلمة مرور المحل الجديدة</label>
-            <input id="shopPassInput" type="password" placeholder="اتركها فارغة لعدم التغيير" />
-          </div>
-        </div>
-        <div class="row">
-          <button class="secondary" id="saveSettingsBtn" type="button">حفظ الإعدادات</button>
-          <button class="secondary" id="exportBtn" type="button">تصدير نسخة احتياطية (JSON)</button>
-          <label class="secondary" style="cursor:pointer; margin:0;">
-            استيراد نسخة احتياطية
-            <input id="importFile" type="file" accept="application/json" style="display:none;" />
+        <div class="row" style="justify-content: space-between; margin-top: 10px;">
+          <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer; color:var(--text);">
+            <input id="rememberMe" type="checkbox" style="margin:0;" />
+            <span>تذكر اسم المستخدم وكلمة المرور</span>
           </label>
         </div>
-      </div>
-    </section>
+        <button type="submit">دخول</button>
+        <div class="error" id="loginError"></div>
+      </form>
+    </div>
+
+    <!-- المنظومة -->
+    <div id="appView" class="hidden">
+      <nav class="nav" id="topNav">
+        <button type="button" data-tab="home" class="active">الرئيسية</button>
+        <button type="button" data-tab="sell">البيع</button>
+        <button type="button" data-tab="reports">التقارير</button>
+        <button type="button" data-tab="stock">المخزن</button>
+        <button type="button" data-tab="settings">الإعدادات</button>
+      </nav>
+
+      <section id="tab-home" class="tab-section">
+        <div class="card">
+          <div class="badge" id="roleBadge">صلاحية الإدارة</div>
+          <h3 style="margin:0 0 8px;">ملخص المنظومة</h3>
+          <div class="grid">
+            <div class="stat"><div>إجمالي المبيعات</div><div class="num" id="statTotalSales">0.00</div></div>
+            <div class="stat"><div>صافي الربح</div><div class="num" id="statNetProfit">0.00</div></div>
+            <div class="stat"><div>عدد الفواتير</div><div class="num" id="statInvoices">0</div></div>
+            <div class="stat"><div>أصناف المخزن</div><div class="num" id="statStockItems">0</div></div>
+            <div class="stat"><div>أصناف منخفضة</div><div class="num" id="statLowStock">0</div></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-sell" class="tab-section hidden">
+        <div class="card">
+          <h3 id="saleFormTitle" style="margin:0 0 8px;">إضافة عملية بيع</h3>
+          <form id="saleForm" class="grid">
+            <select id="saleStockSelect">
+              <option value="">صنف حر (بدون خصم مخزن)</option>
+            </select>
+            <input id="itemName" type="text" placeholder="اسم الصنف" required />
+            <div class="qty-box" aria-label="الكمية">
+              <button type="button" class="qty-btn" id="qtyMinusBtn" aria-label="إنقاص الكمية">-</button>
+              <input id="itemQty" type="number" min="1" value="1" placeholder="الكمية" required />
+              <button type="button" class="qty-btn" id="qtyPlusBtn" aria-label="زيادة الكمية">+</button>
+            </div>
+            <input id="itemPrice" type="number" step="0.01" placeholder="سعر البيع" required />
+            <div class="actions">
+              <button id="saleSubmitBtn" type="submit" style="margin:0; flex:1;">تسجيل البيع</button>
+              <button id="cancelSaleEditBtn" class="secondary hidden" type="button">إلغاء</button>
+            </div>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th><th>التاريخ</th><th>إجراء</th></tr></thead>
+              <tbody id="salesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-reports" class="tab-section hidden">
+        <div class="card">
+          <h3 style="margin:0 0 8px;">التقارير</h3>
+          <div class="grid">
+            <div class="stat"><div>مبيعات اليوم</div><div class="num" id="repToday">0.00</div></div>
+            <div class="stat"><div>صافي الربح الكلي</div><div class="num" id="repProfit">0.00</div></div>
+            <div class="stat"><div>قيمة المخزون (سعر البيع)</div><div class="num" id="repStockValue">0.00</div></div>
+            <div class="stat"><div>تكلفة المخزون (سعر الشراء)</div><div class="num" id="repStockCost">0.00</div></div>
+          </div>
+          <div class="row">
+            <button class="secondary" id="printReportBtn" type="button">طباعة / حفظ PDF</button>
+          </div>
+          <h4 style="margin:18px 0 6px;">سجل المبيعات التفصيلي</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>الصنف</th>
+                  <th>النوع</th>
+                  <th>الكمية</th>
+                  <th>الإجمالي</th>
+                  <th>الربح</th>
+                  <th>التاريخ</th>
+                  <th>إجراء</th>
+                </tr>
+              </thead>
+              <tbody id="reportSalesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-stock" class="tab-section hidden">
+        <div class="card">
+          <h3 id="stockFormTitle" style="margin:0 0 8px;">إدارة المخزن</h3>
+          <form id="stockForm" class="grid">
+            <input id="stockName" type="text" placeholder="اسم الصنف" required />
+            <input id="stockQty" type="number" min="0" placeholder="الكمية المتوفرة" required />
+            <input id="stockCost" type="number" step="0.01" min="0" placeholder="سعر الشراء" required />
+            <input id="stockPrice" type="number" step="0.01" min="0" placeholder="سعر البيع" required />
+            <div class="actions">
+              <button id="stockSubmitBtn" type="submit" style="margin:0; flex:1;">حفظ / إضافة للمخزن</button>
+              <button id="cancelEditBtn" class="secondary hidden" type="button">إلغاء</button>
+            </div>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>الصنف</th><th>الكمية</th><th>الشراء</th><th>البيع</th><th>إجراء</th></tr></thead>
+              <tbody id="stockBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-settings" class="tab-section hidden">
+        <div class="card">
+          <h3 style="margin:0 0 8px;">إعدادات المنظومة والنسخ الاحتياطي</h3>
+          <div class="grid">
+            <div>
+              <label for="shopNameInput">اسم المنظومة</label>
+              <input id="shopNameInput" type="text" placeholder="مثال: عالم التقنية" />
+            </div>
+            <div>
+              <label for="shopPassInput">كلمة مرور المحل الجديدة</label>
+              <input id="shopPassInput" type="password" placeholder="اتركها فارغة لعدم التغيير" />
+            </div>
+          </div>
+          <div class="row">
+            <button class="secondary" id="saveSettingsBtn" type="button">حفظ الإعدادات</button>
+            <button class="secondary" id="exportBtn" type="button">تصدير نسخة احتياطية (JSON)</button>
+            <label class="secondary" style="cursor:pointer; margin:0;">
+              استيراد نسخة احتياطية
+              <input id="importFile" type="file" accept="application/json" style="display:none;" />
+            </label>
+          </div>
+        </div>
+      </section>
+    </div>
   </div>
 
   <script>
@@ -398,9 +414,9 @@
       return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
     }
 
-    function getSystemName() { return localStorage.getItem(STORAGE_KEYS.shopName) || "منظومة المبيعات"; }
+    function getSystemName() { return localStorage.getItem(STORAGE_KEYS.shopName) || "عالم التقنية"; }
     function applySystemName(name) {
-      const clean = (name || "").trim() || "منظومة المبيعات";
+      const clean = (name || "").trim() || "عالم التقنية";
       document.getElementById("shopTitle").textContent = clean;
       document.getElementById("shopNameInput").value = clean;
       document.title = clean;
@@ -497,6 +513,7 @@
 
     function applyTheme() {
       const isLight = (localStorage.getItem(STORAGE_KEYS.theme) || "dark") === "light";
+      document.documentElement.classList.toggle("light", isLight);
       document.body.classList.toggle("light", isLight);
       const themeMeta = document.querySelector('meta[name="theme-color"]');
       if (themeMeta) themeMeta.setAttribute("content", isLight ? "#ffffff" : "#0f1714");
@@ -603,281 +620,4 @@
         const cost = Number(s.cost || 0);
         return sum + (s.freeItem ? total : total - cost * qty);
       }, 0);
-      const todayStr = new Date().toLocaleDateString("ar");
-      const todaySales = sales.filter((s) => s.day === todayStr).reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
-      const lowStock = stock.filter((i) => Number(i.qty) <= 3).length;
-      const stockValue = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.price), 0);
-      const stockCost = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.cost || 0), 0);
-
-      document.getElementById("statTotalSales").textContent = totalSales.toFixed(2);
-      document.getElementById("statNetProfit").textContent = netProfit.toFixed(2);
-      document.getElementById("statInvoices").textContent = sales.length;
-      document.getElementById("statStockItems").textContent = stock.length;
-      document.getElementById("statLowStock").textContent = lowStock;
-      document.getElementById("repToday").textContent = todaySales.toFixed(2);
-      document.getElementById("repProfit").textContent = netProfit.toFixed(2);
-      document.getElementById("repStockValue").textContent = stockValue.toFixed(2);
-      document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
-
-      const salesBody = document.getElementById("salesBody");
-      salesBody.innerHTML = sales.map((s, idx) => `<tr><td>${esc(s.name)}</td><td>${s.qty || 1}</td><td>${Number(s.total ?? s.price ?? 0).toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`).join("");
-      bindSaleRowActions(salesBody);
-
-      const reportSalesBody = document.getElementById("reportSalesBody");
-      reportSalesBody.innerHTML = sales.map((s, idx) => {
-        const total = Number(s.total ?? s.price ?? 0);
-        const qty = Number(s.qty || 1);
-        const cost = Number(s.cost || 0);
-        const profit = s.freeItem ? total : total - cost * qty;
-        return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "صنف حر" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`;
-      }).join("");
-      bindSaleRowActions(reportSalesBody);
-
-      const stockBody = document.getElementById("stockBody");
-      stockBody.innerHTML = stock.map((i, idx) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${Number(i.cost || 0).toFixed(2)}</td><td>${Number(i.price).toFixed(2)}</td><td><div class="actions"><button class="edit" data-edit="${idx}" type="button">تعديل</button><button class="danger" data-del="${idx}" type="button">حذف</button></div></td></tr>`).join("");
-
-      stockBody.querySelectorAll("[data-edit]").forEach((btn) => btn.addEventListener("click", () => startEditStock(Number(btn.dataset.edit))));
-      stockBody.querySelectorAll("[data-del]").forEach((btn) => btn.addEventListener("click", () => {
-        const delIdx = Number(btn.dataset.del);
-        const item = getStock()[delIdx];
-        if (!item || !confirm(`تحذير: هل أنت متأكد من حذف الصنف "${item.name}" من المخزن؟`)) return;
-        const next = getStock().filter((_, i) => i !== delIdx);
-        setStock(next);
-        if (editingStockIndex === delIdx) resetStockForm();
-        renderAll();
-      }));
-
-      const select = document.getElementById("saleStockSelect");
-      const prev = select.value;
-      select.innerHTML = '<option value="">صنف حر (بدون خصم مخزن)</option>' + stock.map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`).join("");
-      if (prev && stock[Number(prev)]) select.value = prev;
-    }
-
-    function showApp(role) {
-      document.getElementById("loginView").classList.add("hidden");
-      document.getElementById("appView").classList.remove("hidden");
-      document.getElementById("logoutBtn").classList.remove("hidden");
-      document.getElementById("roleBadge").textContent = role === "master" ? "دخول الماستر (استعادة)" : "صلاحية الإدارة";
-      applySystemName(getSystemName());
-      renderAll();
-    }
-
-    const togglePassBtn = document.getElementById("togglePassBtn");
-    const passwordInput = document.getElementById("password");
-    if (togglePassBtn && passwordInput) {
-      togglePassBtn.addEventListener("click", () => {
-        const isHidden = passwordInput.type === "password";
-        passwordInput.type = isHidden ? "text" : "password";
-        togglePassBtn.textContent = isHidden ? "🙈" : "👁";
-        togglePassBtn.setAttribute("aria-pressed", String(isHidden));
-        togglePassBtn.setAttribute("aria-label", isHidden ? "إخفاء كلمة المرور" : "إظهار كلمة المرور");
-      });
-    }
-
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const username = document.getElementById("username").value;
-      const password = document.getElementById("password").value;
-      const remember = document.getElementById("rememberMe").checked;
-      const res = await verifyCredentials(username, password);
-      const err = document.getElementById("loginError");
-      if (!res.ok) {
-        err.textContent = res.reason === "locked" ? `تم القفل مؤقتاً لمدة ${LOCK_SECONDS} ثانية بسبب محاولات متكررة.` : "اسم المستخدم أو كلمة المرور غير صحيحة";
-        return;
-      }
-      err.textContent = "";
-      saveRememberedCredentials(username, password, remember);
-      const role = res.isMaster ? "master" : "admin";
-      sessionStorage.setItem(STORAGE_KEYS.auth, role);
-      showApp(role);
-    });
-
-    document.querySelectorAll("#topNav button").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-    document.getElementById("qtyMinusBtn").addEventListener("click", () => {
-      const input = document.getElementById("itemQty");
-      input.value = Math.max(1, Number(input.value || 1) - 1);
-    });
-    document.getElementById("qtyPlusBtn").addEventListener("click", () => {
-      const input = document.getElementById("itemQty");
-      input.value = Math.max(1, Number(input.value || 1) + 1);
-    });
-    document.getElementById("saleStockSelect").addEventListener("change", (e) => {
-      const item = e.target.value === "" ? null : getStock()[Number(e.target.value)];
-      if (item) {
-        document.getElementById("itemName").value = item.name;
-        document.getElementById("itemPrice").value = item.price;
-      }
-    });
-
-    document.getElementById("saleForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const idxVal = document.getElementById("saleStockSelect").value;
-      const name = document.getElementById("itemName").value.trim();
-      const qty = Math.max(1, Number(document.getElementById("itemQty").value));
-      const price = Number(document.getElementById("itemPrice").value);
-      if (!name || Number.isNaN(price)) return;
-
-      const sales = getSales();
-      const stock = getStock();
-
-      if (editingSaleIndex !== null && sales[editingSaleIndex]) {
-        const old = sales[editingSaleIndex];
-        const oldQty = Math.max(1, Number(old.qty || 1));
-        const newFreeItem = idxVal === "";
-        let nextCost = Number(old.cost || 0);
-        if (!old.freeItem && newFreeItem) {
-          const oldStockItem = stock.find((i) => i.name === old.name);
-          if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
-          nextCost = 0;
-        } else if (old.freeItem && !newFreeItem) {
-          const target = stock[Number(idxVal)];
-          if (!target || Number(target.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
-          target.qty = Number(target.qty) - qty;
-          nextCost = Number(target.cost || 0);
-        } else if (!old.freeItem && !newFreeItem) {
-          const oldStockItem = stock.find((i) => i.name === old.name);
-          const newStockItem = stock[Number(idxVal)];
-          if (oldStockItem && newStockItem && oldStockItem.name === newStockItem.name) {
-            const diff = qty - oldQty;
-            if (diff > 0 && Number(newStockItem.qty) < diff) return alert("الكمية غير متوفرة في المخزن.");
-            newStockItem.qty = Number(newStockItem.qty) - diff;
-            nextCost = Number(newStockItem.cost || old.cost || 0);
-          } else {
-            if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
-            if (!newStockItem || Number(newStockItem.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
-            newStockItem.qty = Number(newStockItem.qty) - qty;
-            nextCost = Number(newStockItem.cost || 0);
-          }
-        }
-        setStock(stock);
-        const updatedSale = { ...old, name, qty, price, cost: nextCost, freeItem: newFreeItem, total: qty * price };
-        sales[editingSaleIndex] = updatedSale;
-        setSales(sales);
-        resetSaleForm();
-        renderAll();
-        return;
-      }
-
-      let unitCost = 0;
-      const freeItem = idxVal === "";
-      if (!freeItem) {
-        const item = stock[Number(idxVal)];
-        if (!item || Number(item.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
-        unitCost = Number(item.cost || 0);
-        item.qty = Number(item.qty) - qty;
-        setStock(stock);
-      }
-
-      const now = new Date();
-      const newSale = { name, qty, price, cost: unitCost, freeItem, total: qty * price, day: now.toLocaleDateString("ar"), date: now.toLocaleString("ar") };
-      sales.unshift(newSale);
-      setSales(sales);
-      resetSaleForm();
-      renderAll();
-    });
-
-    document.getElementById("cancelSaleEditBtn").addEventListener("click", resetSaleForm);
-
-    document.getElementById("stockForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const name = document.getElementById("stockName").value.trim();
-      const qty = Math.max(0, Number(document.getElementById("stockQty").value));
-      const cost = Math.max(0, Number(document.getElementById("stockCost").value));
-      const price = Math.max(0, Number(document.getElementById("stockPrice").value));
-      if (!name || Number.isNaN(price) || Number.isNaN(cost)) return;
-
-      const stock = getStock();
-      if (editingStockIndex !== null && stock[editingStockIndex]) {
-        stock[editingStockIndex] = { ...stock[editingStockIndex], name, qty, cost, price };
-      } else {
-        const existing = stock.find((i) => i.name === name);
-        if (existing) {
-          existing.qty = Number(existing.qty) + qty;
-          existing.cost = cost;
-          existing.price = price;
-        } else {
-          stock.push({ name, qty, cost, price });
-        }
-      }
-      setStock(stock);
-      resetStockForm();
-      renderAll();
-    });
-
-    document.getElementById("cancelEditBtn").addEventListener("click", resetStockForm);
-    document.getElementById("printReportBtn").addEventListener("click", () => window.print());
-
-    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
-      const name = document.getElementById("shopNameInput").value.trim() || "منظومة المبيعات";
-      const newPass = document.getElementById("shopPassInput").value.trim();
-      localStorage.setItem(STORAGE_KEYS.shopName, name);
-      applySystemName(name);
-      if (newPass) {
-        localStorage.setItem(STORAGE_KEYS.shopPass, newPass);
-        document.getElementById("shopPassInput").value = "";
-      }
-      alert("تم حفظ إعدادات المنظومة.");
-    });
-
-    document.getElementById("exportBtn").addEventListener("click", () => {
-      const payload = { shopName: getSystemName(), sales: getSales(), stock: getStock(), exportedAt: new Date().toISOString() };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "shop-backup.json";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    document.getElementById("importFile").addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const data = JSON.parse(await file.text());
-        if (data.shopName) localStorage.setItem(STORAGE_KEYS.shopName, String(data.shopName));
-        if (Array.isArray(data.sales)) setSales(data.sales);
-        if (Array.isArray(data.stock)) setStock(data.stock);
-        applySystemName(getSystemName());
-        resetSaleForm();
-        resetStockForm();
-        renderAll();
-        alert("تم استيراد النسخة الاحتياطية.");
-      } catch {
-        alert("ملف النسخة الاحتياطية غير صالح.");
-      } finally {
-        e.target.value = "";
-      }
-    });
-
-    document.getElementById("themeBtn").addEventListener("click", () => {
-      const next = (localStorage.getItem(STORAGE_KEYS.theme) || "dark") === "dark" ? "light" : "dark";
-      localStorage.setItem(STORAGE_KEYS.theme, next);
-      applyTheme();
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", () => {
-      if (passwordInput) passwordInput.type = "password";
-      if (togglePassBtn) {
-        togglePassBtn.textContent = "👁";
-        togglePassBtn.setAttribute("aria-pressed", "false");
-        togglePassBtn.setAttribute("aria-label", "إظهار كلمة المرور");
-      }
-      sessionStorage.removeItem(STORAGE_KEYS.auth);
-      location.reload();
-    });
-
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/Shop/sw.js").catch(() => {});
-      });
-    }
-
-    applyTheme();
-    applySystemName(getSystemName());
-    loadRememberedCredentials();
-    const activeRole = sessionStorage.getItem(STORAGE_KEYS.auth);
-    if (activeRole) showApp(activeRole);
-  </script>
-</body>
-</html>
+      const todayStr = new Date().toLocaleDate
