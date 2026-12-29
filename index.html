@@ -205,7 +205,6 @@
     .sync-status { color: var(--accent); font-size: 0.85rem; margin-top: 8px; min-height: 18px; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; background: rgba(52, 211, 153, 0.15); color: var(--accent); margin-bottom: 10px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 10px; }
-    .price-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
     .stat .num { font-size: 1.35rem; font-weight: 800; margin-top: 6px; color: var(--accent); }
     .stock-avail-card {
@@ -267,7 +266,7 @@
     .status-creditor { color: #dc2626; font-weight: 800; }
     .status-zero { color: var(--muted); font-weight: 700; }
 
-    /* قائمة منبثقة داخل نفس خانة الحساب باسم */
+    /* قائمة منبثقة داخل نفس خانة الحساب باسم / اسم المنتج */
     .acc-field-wrap { position: relative; }
     .acc-popover {
       position: absolute;
@@ -279,7 +278,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
-      max-height: 180px;
+      max-height: 190px;
       overflow-y: auto;
       padding: 4px;
     }
@@ -295,6 +294,15 @@
       font-size: 14px;
       font-weight: 600;
       border: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .acc-popover-item small {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
     }
     .acc-popover-item:hover {
       background: rgba(52, 211, 153, 0.14);
@@ -552,16 +560,16 @@
                 <span class="val" id="saleStockAvailVal">—</span>
               </div>
             </div>
-            <input id="itemName" type="text" placeholder="اسم الصنف" required />
+            <div class="acc-field-wrap">
+              <input id="itemName" type="text" placeholder="اسم الصنف" autocomplete="off" required />
+              <div class="acc-popover hidden" id="saleNamePopover" role="listbox"></div>
+            </div>
             <div class="qty-box" aria-label="الكمية">
               <button type="button" class="qty-btn" id="qtyMinusBtn" aria-label="إنقاص الكمية">-</button>
               <input id="itemQty" type="number" min="1" value="1" placeholder="الكمية" required />
               <button type="button" class="qty-btn" id="qtyPlusBtn" aria-label="زيادة الكمية">+</button>
             </div>
-            <div>
-              <input id="itemPrice" type="number" step="0.01" placeholder="سعر البيع" required />
-              <button type="button" class="secondary hidden" id="usePrice2Btn" style="margin-top:6px; width:100%;">استخدام سعر بيع 2</button>
-            </div>
+            <input id="itemPrice" type="number" step="0.01" placeholder="سعر البيع" required />
             <div class="actions">
               <button id="saleSubmitBtn" type="submit" style="margin:0; flex:1;">تسجيل البيع</button>
               <button id="cancelSaleEditBtn" class="secondary hidden" type="button">إلغاء</button>
@@ -652,9 +660,10 @@
         <div class="card">
           <h3 id="stockFormTitle" style="margin:0 0 8px;">إضافة منتج إلى المخزن</h3>
           <form id="stockForm" class="grid">
-            <div>
+            <div class="acc-field-wrap">
               <label for="stockName">اسم المنتج</label>
-              <input id="stockName" type="text" placeholder="مثال: شاحن سريع" required />
+              <input id="stockName" type="text" placeholder="مثال: شاحن سريع" autocomplete="off" required />
+              <div class="acc-popover hidden" id="stockNamePopover" role="listbox"></div>
             </div>
             <div>
               <label for="stockQty">الكمية</label>
@@ -664,15 +673,9 @@
               <label for="stockCost">سعر الشراء</label>
               <input id="stockCost" type="number" step="0.01" min="0" placeholder="0.00" required />
             </div>
-            <div style="grid-column: 1 / -1;" class="price-pair">
-              <div>
-                <label for="stockPrice">سعر البيع</label>
-                <input id="stockPrice" type="number" step="0.01" min="0" placeholder="0.00" required />
-              </div>
-              <div>
-                <label for="stockPrice2">سعر بيع 2</label>
-                <input id="stockPrice2" type="number" step="0.01" min="0" placeholder="0.00" />
-              </div>
+            <div>
+              <label for="stockPrice">سعر البيع</label>
+              <input id="stockPrice" type="number" step="0.01" min="0" placeholder="0.00" required />
             </div>
             <div style="grid-column: 1 / -1;" class="actions">
               <button id="stockSubmitBtn" type="submit" style="margin:0; flex:1;">حفظ في المخزن</button>
@@ -695,7 +698,6 @@
                   <th>الكمية</th>
                   <th>سعر الشراء</th>
                   <th>سعر البيع</th>
-                  <th>سعر بيع 2</th>
                   <th>إجراء</th>
                 </tr>
               </thead>
@@ -875,7 +877,6 @@
     let pendingAccountsCloud = false;
     let activeDateFrom = "";
     let activeDateTo = "";
-    let selectedStockPrice2 = null;
 
     const STORAGE_KEYS = {
       auth: "shop_pos_auth_v1",
@@ -961,11 +962,55 @@
       else if (qty <= 3) valEl.classList.add("low");
     }
 
+    function renderProductPopover(inputId, popoverId, onPick, forceShow = false) {
+      const input = document.getElementById(inputId);
+      const pop = document.getElementById(popoverId);
+      if (!input || !pop) return;
+
+      const typed = input.value.trim().toLowerCase();
+      if (!typed && !forceShow) {
+        pop.classList.add("hidden");
+        return;
+      }
+
+      const stock = getStock()
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => {
+          const name = String(item.name || "").toLowerCase();
+          return !typed || name.includes(typed);
+        });
+
+      if (!stock.length) {
+        pop.classList.add("hidden");
+        return;
+      }
+
+      pop.innerHTML = stock
+        .slice(0, 12)
+        .map(({ item, idx }) =>
+          `<button type="button" class="acc-popover-item" data-stock-pick="${idx}">
+            <span>${esc(item.name)}</span>
+            <small>متوفر: ${Number(item.qty || 0)} | ${Number(item.price || 0).toFixed(2)}</small>
+          </button>`
+        )
+        .join("");
+      pop.classList.remove("hidden");
+
+      pop.querySelectorAll("[data-stock-pick]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.stockPick);
+          const item = getStock()[idx];
+          if (item && typeof onPick === "function") onPick(item, idx);
+          pop.classList.add("hidden");
+        });
+      });
+    }
+
     function resetStockForm() {
       editingStockIndex = null;
       document.getElementById("stockForm").reset();
       document.getElementById("stockQty").value = 1;
-      document.getElementById("stockPrice2").value = "";
+      document.getElementById("stockNamePopover")?.classList.add("hidden");
       document.getElementById("stockFormTitle").textContent = "إضافة منتج إلى المخزن";
       document.getElementById("stockSubmitBtn").textContent = "حفظ في المخزن";
       document.getElementById("cancelStockEditBtn").classList.add("hidden");
@@ -980,8 +1025,7 @@
       document.getElementById("stockQty").value = Number(item.qty || 0);
       document.getElementById("stockCost").value = Number(item.cost || 0).toFixed(2);
       document.getElementById("stockPrice").value = Number(item.price || 0).toFixed(2);
-      const p2 = Number(item.price2 || 0);
-      document.getElementById("stockPrice2").value = p2 > 0 ? p2.toFixed(2) : "";
+      document.getElementById("stockNamePopover")?.classList.add("hidden");
       document.getElementById("stockFormTitle").textContent = "تعديل منتج في المخزن";
       document.getElementById("stockSubmitBtn").textContent = "حفظ التعديل";
       document.getElementById("cancelStockEditBtn").classList.remove("hidden");
@@ -1470,8 +1514,7 @@
             name: item.name,
             qty: Number(item.qty || 0),
             cost: Number(item.cost || 0),
-            price: Number(item.price || 0),
-            price2: Number(item.price2 || 0)
+            price: Number(item.price || 0)
           });
         });
         await batch.commit();
@@ -1610,8 +1653,7 @@
             name: data.name || "",
             qty: Number(data.qty || 0),
             cost: Number(data.cost || 0),
-            price: Number(data.price || 0),
-            price2: Number(data.price2 || 0)
+            price: Number(data.price || 0)
           };
         });
         setStock(cloudStock);
@@ -1724,10 +1766,9 @@
 
     function resetSaleForm() {
       editingSaleIndex = null;
-      selectedStockPrice2 = null;
       document.getElementById("saleForm").reset();
       document.getElementById("itemQty").value = 1;
-      document.getElementById("usePrice2Btn")?.classList.add("hidden");
+      document.getElementById("saleNamePopover")?.classList.add("hidden");
       document.getElementById("saleFormTitle").textContent = "إضافة عملية بيع";
       document.getElementById("saleSubmitBtn").textContent = "تسجيل البيع";
       document.getElementById("cancelSaleEditBtn").classList.add("hidden");
@@ -1743,17 +1784,6 @@
       const matchedStockIdx = !sale.freeItem ? stock.findIndex((i) => i.name === sale.name) : -1;
       document.getElementById("saleStockSelect").value = matchedStockIdx >= 0 ? String(matchedStockIdx) : "";
       updateSaleStockAvailCard();
-      const p2 = matchedStockIdx >= 0 ? Number(stock[matchedStockIdx]?.price2 || 0) : 0;
-      selectedStockPrice2 = p2 > 0 ? p2 : null;
-      const useP2Btn = document.getElementById("usePrice2Btn");
-      if (useP2Btn) {
-        if (selectedStockPrice2 !== null) {
-          useP2Btn.textContent = `استخدام سعر بيع 2 (${selectedStockPrice2.toFixed(2)})`;
-          useP2Btn.classList.remove("hidden");
-        } else {
-          useP2Btn.classList.add("hidden");
-        }
-      }
       document.getElementById("itemName").value = sale.name || "";
       document.getElementById("itemQty").value = Math.max(1, Number(sale.qty || 1));
       const qty = Math.max(1, Number(sale.qty || 1));
@@ -1840,23 +1870,19 @@
       const stockTableBody = document.getElementById("stockTableBody");
       if (stockTableBody) {
         stockTableBody.innerHTML = stock.length
-          ? stock.map((item, idx) => {
-              const p2 = Number(item.price2 || 0);
-              return `<tr>
-                <td><strong>${esc(item.name)}</strong></td>
-                <td>${Number(item.qty || 0)}</td>
-                <td>${Number(item.cost || 0).toFixed(2)}</td>
-                <td>${Number(item.price || 0).toFixed(2)}</td>
-                <td>${p2 > 0 ? p2.toFixed(2) : "-"}</td>
-                <td>
-                  <div class="actions">
-                    <button class="edit" data-edit-stock="${idx}" type="button">تعديل</button>
-                    <button class="danger" data-del-stock="${idx}" type="button">حذف</button>
-                  </div>
-                </td>
-              </tr>`;
-            }).join("")
-          : `<tr><td colspan="6" style="text-align:center; color:var(--muted);">لا توجد منتجات في المخزن بعد.</td></tr>`;
+          ? stock.map((item, idx) => `<tr>
+              <td><strong>${esc(item.name)}</strong></td>
+              <td>${Number(item.qty || 0)}</td>
+              <td>${Number(item.cost || 0).toFixed(2)}</td>
+              <td>${Number(item.price || 0).toFixed(2)}</td>
+              <td>
+                <div class="actions">
+                  <button class="edit" data-edit-stock="${idx}" type="button">تعديل</button>
+                  <button class="danger" data-del-stock="${idx}" type="button">حذف</button>
+                </div>
+              </td>
+            </tr>`).join("")
+          : `<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد منتجات في المخزن بعد.</td></tr>`;
 
         stockTableBody.querySelectorAll("[data-edit-stock]").forEach((btn) =>
           btn.addEventListener("click", () => startEditStock(Number(btn.dataset.editStock)))
@@ -1961,20 +1987,35 @@
     // أحداث نموذج المخزن
     document.getElementById("cancelStockEditBtn")?.addEventListener("click", resetStockForm);
 
+    document.getElementById("stockName")?.addEventListener("input", () => {
+      renderProductPopover("stockName", "stockNamePopover", (item) => {
+        document.getElementById("stockName").value = item.name || "";
+        document.getElementById("stockCost").value = Number(item.cost || 0).toFixed(2);
+        document.getElementById("stockPrice").value = Number(item.price || 0).toFixed(2);
+      });
+    });
+
+    document.getElementById("itemName")?.addEventListener("input", () => {
+      renderProductPopover("itemName", "saleNamePopover", (item, idx) => {
+        document.getElementById("saleStockSelect").value = String(idx);
+        document.getElementById("itemName").value = item.name || "";
+        document.getElementById("itemPrice").value = Number(item.price || 0).toFixed(2);
+        updateSaleStockAvailCard();
+      });
+    });
+
     document.getElementById("stockForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const name = document.getElementById("stockName").value.trim();
       const qty = Math.max(0, Number(document.getElementById("stockQty").value || 0));
       const cost = Number(document.getElementById("stockCost").value);
       const price = Number(document.getElementById("stockPrice").value);
-      const rawPrice2 = document.getElementById("stockPrice2").value.trim();
-      const price2 = rawPrice2 === "" ? 0 : Number(rawPrice2);
-      if (!name || Number.isNaN(cost) || cost < 0 || Number.isNaN(price) || price < 0 || Number.isNaN(price2) || price2 < 0) {
+      if (!name || Number.isNaN(cost) || cost < 0 || Number.isNaN(price) || price < 0) {
         return alert("يرجى إدخال اسم المنتج والكمية وسعر الشراء وسعر البيع بشكل صحيح.");
       }
 
       const stock = getStock();
-      const itemObj = { name, qty, cost, price, price2 };
+      const itemObj = { name, qty, cost, price };
 
       if (editingStockIndex !== null && stock[editingStockIndex]) {
         stock[editingStockIndex] = itemObj;
@@ -1999,6 +2040,8 @@
     document.addEventListener("click", (e) => {
       if (!e.target.closest(".acc-field-wrap")) {
         document.getElementById("accNamePopover")?.classList.add("hidden");
+        document.getElementById("stockNamePopover")?.classList.add("hidden");
+        document.getElementById("saleNamePopover")?.classList.add("hidden");
       }
     });
 
@@ -2150,29 +2193,10 @@
     });
     document.getElementById("saleStockSelect").addEventListener("change", (e) => {
       const item = e.target.value === "" ? null : getStock()[Number(e.target.value)];
-      const useP2Btn = document.getElementById("usePrice2Btn");
       updateSaleStockAvailCard();
       if (item) {
         document.getElementById("itemName").value = item.name;
         document.getElementById("itemPrice").value = item.price;
-        const p2 = Number(item.price2 || 0);
-        selectedStockPrice2 = p2 > 0 ? p2 : null;
-        if (useP2Btn) {
-          if (selectedStockPrice2 !== null) {
-            useP2Btn.textContent = `استخدام سعر بيع 2 (${selectedStockPrice2.toFixed(2)})`;
-            useP2Btn.classList.remove("hidden");
-          } else {
-            useP2Btn.classList.add("hidden");
-          }
-        }
-      } else {
-        selectedStockPrice2 = null;
-        useP2Btn?.classList.add("hidden");
-      }
-    });
-    document.getElementById("usePrice2Btn")?.addEventListener("click", () => {
-      if (selectedStockPrice2 !== null) {
-        document.getElementById("itemPrice").value = selectedStockPrice2.toFixed(2);
       }
     });
 
