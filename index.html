@@ -367,9 +367,6 @@
         <img src="icon.png" alt="شعار المنظومة" />
         <span id="shopTitle">عالم التقنية</span>
       </div>
-      <div class="row" style="margin:0;">
-        <button class="secondary" id="quickThemeBtn" type="button">الوضع</button>
-      </div>
     </div>
 
     <!-- شاشة الدخول -->
@@ -657,10 +654,6 @@
       document.querySelectorAll("[data-theme-mode]").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.themeMode === mode);
       });
-      const quickBtn = document.getElementById("quickThemeBtn");
-      if (quickBtn) {
-        quickBtn.textContent = mode === "auto" ? "تلقائي" : isLight ? "نهاري" : "ليلي";
-      }
     }
 
     function setThemeMode(mode) {
@@ -1315,11 +1308,6 @@
 
     document.querySelectorAll("[data-theme-mode]").forEach((btn) => {
       btn.addEventListener("click", () => setThemeMode(btn.dataset.themeMode));
-    });
-    document.getElementById("quickThemeBtn")?.addEventListener("click", () => {
-      const order = ["auto", "light", "dark"];
-      const next = order[(order.indexOf(getThemeMode()) + 1) % order.length];
-      setThemeMode(next);
     });
 
     document.getElementById("printInvoiceBtn")?.addEventListener("click", printSelectedInvoice);
