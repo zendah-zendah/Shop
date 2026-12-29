@@ -1381,9 +1381,12 @@
         setSyncStatus("المزامنة التلقائية نشطة.");
         return ref.id;
       } catch (err) {
-        console.error("Account cloud sync error:", err);
-        pendingAccountsCloud = true;
-        setSyncStatus("محفوظ محلياً — تعذّر الرفع الفوري إلى السحابة.");
+        console.error("Account cloud sync error:", err?.code, err?.message, err);
+        pendingAccountsCloud = false;
+        const statusEl = document.getElementById("settingsSyncStatus");
+        if (statusEl) {
+          statusEl.textContent = `تعذّر رفع الحساب (${err?.code || "permission/network"}) — محفوظ محلياً.`;
+        }
         return null;
       }
     }
@@ -1401,7 +1404,7 @@
         setSyncStatus("المزامنة التلقائية نشطة.");
       }).catch((err) => {
         console.error("Account cloud update error:", err);
-        pendingAccountsCloud = true;
+        pendingAccountsCloud = false;
       });
     }
 
@@ -1418,20 +1421,17 @@
       if (!cloudUid || !navigator.onLine) return;
       const accounts = getAccounts();
       let changed = false;
-      let failed = false;
       for (let i = 0; i < accounts.length; i++) {
         if (!accounts[i].cloudId) {
           const id = await addAccountCloud(accounts[i]);
           if (id) {
             accounts[i].cloudId = id;
             changed = true;
-          } else {
-            failed = true;
           }
         }
       }
       if (changed) setAccounts(accounts);
-      pendingAccountsCloud = failed;
+      pendingAccountsCloud = false;
     }
 
     function stopCloudListeners() {
@@ -1475,7 +1475,6 @@
         renderAll();
       });
       const unsubAccounts = onSnapshot(query(collection(db, "account_entries"), where("ownerId", "==", uid)), (snap) => {
-        if (pendingAccountsCloud) return;
         const cloudAccounts = snap.docs
           .map((d) => {
             const data = d.data();
@@ -1524,7 +1523,7 @@
         }
         await flushPendingAccountsCloud();
         startCloudListeners(cloudUid);
-        if (!pendingAccountsCloud && !pendingStockCloud) {
+        if (!pendingStockCloud) {
           setSyncStatus("المزامنة التلقائية نشطة.");
         }
       } catch (err) {
