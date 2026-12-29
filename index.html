@@ -178,7 +178,7 @@
     th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: right; white-space: nowrap; }
     .hidden { display: none; }
   </style>
-  <!-- الخطوة 1: تضمين مكتبة Supabase -->
+  <!-- تضمين مكتبة Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -368,13 +368,12 @@
       theme: "shop_pos_theme_v1"
     };
 
-    // الخطوة 2: مفاتيح الاتصال والمتغير العام (anon public فقط)
-    const SUPABASE_URL = "https://YOUR_PROJECT_ID.supabase.co";
-    const SUPABASE_ANON_KEY = "YOUR_ANON_PUBLIC_KEY";
+    // مفاتيح الاتصال بـ Supabase (جاهزة ومربوطة بمشروعك)
+    const SUPABASE_URL = "https://eflhhwktrjudhovgskkc.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_P0axqzvS6r6iw9j1vRd4wg_Z17_idn5";
     const cloudEnabled =
       SUPABASE_URL.startsWith("https://") &&
-      !SUPABASE_URL.includes("YOUR_PROJECT_ID") &&
-      SUPABASE_ANON_KEY !== "YOUR_ANON_PUBLIC_KEY" &&
+      SUPABASE_ANON_KEY.length > 20 &&
       Boolean(window.supabase);
     const sb = cloudEnabled ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
     let currentShopId = null;
@@ -478,7 +477,6 @@
       return false;
     }
 
-    // الخطوة 3: تسجيل الدخول السحابي وإنشاء المحل (مع إبقاء المحلي كاحتياط)
     async function ensureShopExists(userId) {
       if (!sb || !userId) return;
       let { data: shop } = await sb.from("shops").select("*").eq("owner_id", userId).maybeSingle();
@@ -529,7 +527,6 @@
       return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
     }
 
-    // الخطوة 4: مزامنة الجلب والحفظ مع الكاش المحلي
     async function syncFromCloud() {
       if (!sb || !currentShopId) return;
       const [stockRes, salesRes] = await Promise.all([
