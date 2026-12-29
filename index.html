@@ -263,6 +263,32 @@
       background: rgba(5, 150, 105, 0.12);
     }
 
+    /* قائمة الحسابات المضافة عند التطابق */
+    .account-lookup-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .account-lookup-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .account-lookup-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 0.84rem;
+    }
+
     .invoice-print-box {
       margin-top: 16px;
       padding-top: 14px;
@@ -602,7 +628,7 @@
       <!-- تبويب الحسابات -->
       <section id="tab-accounts" class="tab-section hidden">
         <div class="card">
-          <h3 style="margin:0 0 10px;">الحسابات (سجل ثابت)</h3>
+          <h3 style="margin:0 0 10px;">الحسابات</h3>
 
           <div class="tx-type-seg" role="group" aria-label="نوع القيد">
             <button type="button" class="tx-type-btn active" data-tx-type="expense">صرف</button>
@@ -616,12 +642,14 @@
             </div>
             <div>
               <label for="accName">الحساب باسم</label>
-              <input id="accName" type="text" placeholder="مثال: إيجار المحل / مورد" required />
+              <input id="accName" type="text" list="savedAccountsDatalist" placeholder="مثال: إيجار محل / مورد" required />
+              <datalist id="savedAccountsDatalist"></datalist>
             </div>
             <div id="expenseClauseWrap">
               <label for="expenseClause">بند المصروف</label>
               <select id="expenseClause">
-                <option value="إيجار">إيجار</option>
+                <option value="إيجار محل">إيجار محل</option>
+                <option value="مورد">مورد</option>
                 <option value="كهرباء وخدمات">كهرباء وخدمات</option>
                 <option value="رواتب">رواتب</option>
                 <option value="صيانة">صيانة</option>
@@ -645,9 +673,21 @@
               <input id="accNote" type="text" placeholder="تفاصيل إضافية (اختياري)" />
             </div>
             <div style="grid-column: 1 / -1;">
-              <button type="submit" id="accSubmitBtn">إضافة وحفظ في السجل الثابت</button>
+              <button type="submit" id="accSubmitBtn">إضافة وحفظ في السجل</button>
             </div>
           </form>
+
+          <!-- قائمة الحسابات المضافة عند اختيار/كتابة اسم أو بند مثل إيجار محل أو مورد -->
+          <div class="account-lookup-box" id="accountLookupBox">
+            <div class="row" style="margin-top:0; justify-content:space-between;">
+              <strong style="font-size:0.92rem;">قائمة الحسابات المضافة</strong>
+              <select id="accountFilterSelect" style="width:auto; min-width:190px; padding:7px 10px; font-size:14px;">
+                <option value="">كل الحسابات</option>
+              </select>
+            </div>
+            <div class="review-summary" id="accountLookupSummary">اختر حساباً أو اكتب اسمه/بنده لعرض السجلات المرتبطة به.</div>
+            <div class="account-lookup-list" id="accountLookupList"></div>
+          </div>
 
           <div class="grid" style="margin-top:14px;">
             <div class="stat"><div>إجمالي الصرف</div><div class="num" id="accTotalExpense" style="color:#dc2626;">0.00</div></div>
@@ -655,7 +695,7 @@
             <div class="stat"><div>الرصيد الحالي للخزينة</div><div class="num" id="accVaultBalance">0.00</div></div>
           </div>
 
-          <h4 style="margin:18px 0 6px;">السجل الثابت للحسابات</h4>
+          <h4 style="margin:18px 0 6px;">سجل الحسابات</h4>
           <div class="table-wrap">
             <table>
               <thead>
@@ -761,6 +801,7 @@
     const LOCK_SECONDS = 60;
     let editingSaleIndex = null;
     let activeTxType = "expense";
+    let activeAccountFilter = "";
     let cloudUid = null;
     let cloudUnsubs = [];
     let stockSyncTimer = null;
@@ -789,6 +830,16 @@
       String(s ?? "").replace(/[&<>"']/g, (m) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
+
+    function normalizeText(v) {
+      return String(v ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/[\u064B-\u065F]/g, "")
+        .replace(/[أإآ]/g, "ا")
+        .replace(/ى/g, "ي")
+        .replace(/ة/g, "ه");
+    }
 
     function getThemeMode() {
       const m = localStorage.getItem(STORAGE_KEYS.theme) || "auto";
@@ -1250,7 +1301,7 @@
         setSyncStatus("تم حفظ قيد الحساب تلقائياً في السحابة.");
         return ref.id;
       } catch {
-        setSyncStatus("محفوظ محلياً في السجل الثابت — سيُرفع عند عودة الاتصال.");
+        setSyncStatus("محفوظ محلياً في سجل الحسابات — سيُرفع عند عودة الاتصال.");
         return null;
       }
     }
@@ -1473,6 +1524,79 @@
       container.querySelectorAll("[data-del-sale]").forEach((btn) => btn.addEventListener("click", () => deleteSale(Number(btn.dataset.delSale))));
     }
 
+    function renderAccountLookup(accounts) {
+      const filterSelect = document.getElementById("accountFilterSelect");
+      const datalist = document.getElementById("savedAccountsDatalist");
+      const summaryEl = document.getElementById("accountLookupSummary");
+      const listEl = document.getElementById("accountLookupList");
+      if (!filterSelect || !datalist || !summaryEl || !listEl) return;
+
+      const names = [...new Set(accounts.map((a) => String(a.accountName || "").trim()).filter(Boolean))];
+      const clauses = [...new Set(accounts.map((a) => String(a.clause || "").trim()).filter(Boolean))];
+      const options = [
+        ...names.map((n) => ({ value: "name:" + n, label: `حساب: ${n}` })),
+        ...clauses.map((c) => ({ value: "clause:" + c, label: `بند: ${c}` }))
+      ];
+
+      filterSelect.innerHTML =
+        '<option value="">كل الحسابات</option>' +
+        options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
+      if (activeAccountFilter && options.some((o) => o.value === activeAccountFilter)) {
+        filterSelect.value = activeAccountFilter;
+      } else {
+        activeAccountFilter = "";
+        filterSelect.value = "";
+      }
+
+      datalist.innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join("");
+
+      const typedName = normalizeText(document.getElementById("accName")?.value || "");
+      const typedClause = normalizeText(
+        activeTxType === "receipt"
+          ? document.getElementById("receiptClause")?.value || ""
+          : document.getElementById("expenseClause")?.value || ""
+      );
+
+      let matched = accounts;
+      let titleText = "عرض جميع السجلات المضافة.";
+
+      if (activeAccountFilter.startsWith("name:")) {
+        const target = normalizeText(activeAccountFilter.slice(5));
+        matched = accounts.filter((a) => normalizeText(a.accountName) === target);
+        titleText = `السجلات المضافة للحساب: ${activeAccountFilter.slice(5)}`;
+      } else if (activeAccountFilter.startsWith("clause:")) {
+        const target = normalizeText(activeAccountFilter.slice(7));
+        matched = accounts.filter((a) => normalizeText(a.clause) === target);
+        titleText = `السجلات المضافة لبند: ${activeAccountFilter.slice(7)}`;
+      } else if (typedName || ["ايجار محل", "مورد", "مرور"].includes(typedClause)) {
+        matched = accounts.filter((a) => {
+          const n = normalizeText(a.accountName);
+          const c = normalizeText(a.clause);
+          return (typedName && (n.includes(typedName) || c.includes(typedName))) ||
+                 (typedClause && (c === typedClause || n.includes(typedClause)));
+        });
+        titleText = `السجلات المطابقة لـ "${document.getElementById("accName")?.value.trim() || (activeTxType === "receipt" ? document.getElementById("receiptClause")?.value : document.getElementById("expenseClause")?.value)}"`;
+      }
+
+      const expSum = matched.filter((a) => a.type !== "receipt").reduce((s, a) => s + Number(a.amount || 0), 0);
+      const recSum = matched.filter((a) => a.type === "receipt").reduce((s, a) => s + Number(a.amount || 0), 0);
+      summaryEl.textContent = `${titleText} — عدد القيود: ${matched.length} | صرف: ${expSum.toFixed(2)} | قبض: ${recSum.toFixed(2)}`;
+
+      listEl.innerHTML = matched.length
+        ? matched.slice(0, 8).map((a) => {
+            const isReceipt = a.type === "receipt";
+            return `<div class="account-lookup-item">
+              <div>
+                <span class="${isReceipt ? "tx-pill-receipt" : "tx-pill-expense"}">${isReceipt ? "قبض" : "صرف"}</span>
+                <strong>${esc(a.accountName)}</strong>
+                <span style="color:var(--muted);">(${esc(a.clause || "-")})</span>
+              </div>
+              <strong>${Number(a.amount || 0).toFixed(2)}</strong>
+            </div>`;
+          }).join("")
+        : `<div class="review-summary" style="margin:0;">لا توجد سجلات مطابقة بعد.</div>`;
+    }
+
     function renderAll() {
       const sales = getSales();
       const stock = getStock();
@@ -1498,6 +1622,8 @@
       document.getElementById("accTotalReceipt").textContent = totalReceipt.toFixed(2);
       document.getElementById("accVaultBalance").textContent = vaultTotal.toFixed(2);
 
+      renderAccountLookup(accounts);
+
       const accountsBody = document.getElementById("accountsBody");
       if (accountsBody) {
         accountsBody.innerHTML = accounts.length
@@ -1513,7 +1639,7 @@
                 <td><button class="danger" data-del-acc="${idx}" type="button">حذف</button></td>
               </tr>`;
             }).join("")
-          : `<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد قيود مسجلة في السجل الثابت بعد.</td></tr>`;
+          : `<tr><td colspan="7" style="text-align:center; color:var(--muted);">لا توجد قيود مسجلة في سجل الحسابات بعد.</td></tr>`;
         accountsBody.querySelectorAll("[data-del-acc]").forEach((btn) =>
           btn.addEventListener("click", () => deleteAccountEntry(Number(btn.dataset.delAcc)))
         );
@@ -1566,7 +1692,30 @@
     }
 
     document.querySelectorAll("[data-tx-type]").forEach((btn) => {
-      btn.addEventListener("click", () => setAccountTxType(btn.dataset.txType));
+      btn.addEventListener("click", () => {
+        setAccountTxType(btn.dataset.txType);
+        renderAccountLookup(getAccounts());
+      });
+    });
+
+    document.getElementById("accName")?.addEventListener("input", () => {
+      activeAccountFilter = "";
+      renderAccountLookup(getAccounts());
+    });
+
+    document.getElementById("expenseClause")?.addEventListener("change", () => {
+      activeAccountFilter = "";
+      renderAccountLookup(getAccounts());
+    });
+
+    document.getElementById("receiptClause")?.addEventListener("change", () => {
+      activeAccountFilter = "";
+      renderAccountLookup(getAccounts());
+    });
+
+    document.getElementById("accountFilterSelect")?.addEventListener("change", (e) => {
+      activeAccountFilter = e.target.value;
+      renderAccountLookup(getAccounts());
     });
 
     document.getElementById("accountForm").addEventListener("submit", async (e) => {
@@ -1596,6 +1745,7 @@
       const accounts = getAccounts();
       accounts.unshift(entry);
       setAccounts(accounts);
+      activeAccountFilter = "name:" + accountName;
 
       document.getElementById("accAmount").value = "";
       document.getElementById("accName").value = "";
