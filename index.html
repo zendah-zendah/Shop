@@ -15,6 +15,7 @@
       --text: #ecfdf5;
       --muted: #9ca3af;
       --danger: #f87171;
+      --warn: #fbbf24;
       --border: #263830;
     }
     body.light {
@@ -24,6 +25,7 @@
       --text: #111827;
       --muted: #4b5563;
       --danger: #dc2626;
+      --warn: #d97706;
       --border: #d1d5db;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -32,18 +34,44 @@
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 16px 16px 86px;
+      padding: 16px;
     }
     .topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       max-width: 980px;
-      margin: 0 auto 14px;
+      margin: 0 auto 10px;
       gap: 10px;
     }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
     .brand img { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; background: #fff; }
+    .nav {
+      max-width: 980px;
+      margin: 0 auto 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .nav button {
+      margin: 0;
+      flex: 1;
+      min-width: max-content;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .nav button.active { background: rgba(52, 211, 153, 0.18); color: var(--accent); font-weight: 700; }
     .card {
       max-width: 980px;
       margin: 0 auto 14px;
@@ -64,35 +92,42 @@
     input, select { background: var(--bg); color: var(--text); }
     button { background: var(--accent); color: #06281e; font-weight: 700; border: none; cursor: pointer; margin-top: 10px; }
     button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); width: auto; margin-top: 0; padding: 8px 12px; }
+    button.edit { background: var(--warn); color: #1f1600; width: auto; margin-top: 0; padding: 6px 10px; font-size: 0.85rem; }
     button.danger { background: var(--danger); color: #fff; width: auto; margin-top: 0; padding: 6px 10px; font-size: 0.85rem; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .qty-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      direction: ltr;
+    }
+    .qty-box input {
+      text-align: center;
+      flex: 1;
+      min-width: 0;
+    }
+    .qty-btn {
+      width: 46px;
+      height: 42px;
+      margin: 0;
+      padding: 0;
+      font-size: 1.2rem;
+      line-height: 1;
+      background: var(--bg);
+      color: var(--accent);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
     .error { color: var(--danger); font-size: 0.9rem; margin-top: 10px; min-height: 20px; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; background: rgba(52, 211, 153, 0.15); color: var(--accent); margin-bottom: 10px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 10px; }
     .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
     .stat .num { font-size: 1.35rem; font-weight: 800; margin-top: 6px; color: var(--accent); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.9rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: right; }
-    .nav {
-      position: fixed;
-      bottom: 0; left: 0; right: 0;
-      background: var(--card);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      padding: 6px;
-      gap: 4px;
-      z-index: 20;
-    }
-    .nav button {
-      margin: 0;
-      padding: 8px 4px;
-      font-size: 0.82rem;
-      background: transparent;
-      color: var(--muted);
-      border-radius: 8px;
-    }
-    .nav button.active { background: rgba(52, 211, 153, 0.18); color: var(--accent); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.86rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: right; white-space: nowrap; }
     .hidden { display: none; }
   </style>
 </head>
@@ -123,13 +158,23 @@
 
   <!-- المنظومة -->
   <div id="appView" class="hidden">
+    <!-- شريط التنقل في سطر واحد تحت عنوان المنظومة -->
+    <nav class="nav" id="topNav">
+      <button type="button" data-tab="home" class="active">الرئيسية</button>
+      <button type="button" data-tab="sell">البيع</button>
+      <button type="button" data-tab="reports">التقارير</button>
+      <button type="button" data-tab="stock">المخزن</button>
+      <button type="button" data-tab="settings">الإعدادات</button>
+    </nav>
+
     <!-- 1. الرئيسية -->
     <section id="tab-home" class="tab-section">
       <div class="card">
         <div class="badge" id="roleBadge">صلاحية الإدارة</div>
         <h3 style="margin:0 0 8px;">ملخص المنظومة</h3>
         <div class="grid">
-          <div class="stat"><div>إجمالي المبيعات</div><div class="num" id="statTotalSales">0</div></div>
+          <div class="stat"><div>إجمالي المبيعات</div><div class="num" id="statTotalSales">0.00</div></div>
+          <div class="stat"><div>صافي الربح</div><div class="num" id="statNetProfit">0.00</div></div>
           <div class="stat"><div>عدد الفواتير</div><div class="num" id="statInvoices">0</div></div>
           <div class="stat"><div>أصناف المخزن</div><div class="num" id="statStockItems">0</div></div>
           <div class="stat"><div>أصناف منخفضة</div><div class="num" id="statLowStock">0</div></div>
@@ -137,7 +182,7 @@
       </div>
     </section>
 
-    <!-- 2. بيع -->
+    <!-- 2. البيع -->
     <section id="tab-sell" class="tab-section hidden">
       <div class="card">
         <h3 style="margin:0 0 8px;">إضافة عملية بيع</h3>
@@ -146,44 +191,74 @@
             <option value="">صنف حر (بدون خصم مخزن)</option>
           </select>
           <input id="itemName" type="text" placeholder="اسم الصنف" required />
-          <input id="itemQty" type="number" min="1" value="1" placeholder="الكمية" required />
-          <input id="itemPrice" type="number" step="0.01" placeholder="سعر الوحدة" required />
+          <div class="qty-box" aria-label="الكمية">
+            <button type="button" class="qty-btn" id="qtyMinusBtn" aria-label="إنقاص الكمية">-</button>
+            <input id="itemQty" type="number" min="1" value="1" placeholder="الكمية" required />
+            <button type="button" class="qty-btn" id="qtyPlusBtn" aria-label="زيادة الكمية">+</button>
+          </div>
+          <input id="itemPrice" type="number" step="0.01" placeholder="سعر البيع" required />
           <button type="submit" style="margin:0;">تسجيل البيع</button>
         </form>
-        <table>
-          <thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th><th>التاريخ</th></tr></thead>
-          <tbody id="salesBody"></tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th><th>التاريخ</th></tr></thead>
+            <tbody id="salesBody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <!-- 3. المخزن -->
-    <section id="tab-stock" class="tab-section hidden">
-      <div class="card">
-        <h3 style="margin:0 0 8px;">إدارة المخزن</h3>
-        <form id="stockForm" class="grid">
-          <input id="stockName" type="text" placeholder="اسم الصنف" required />
-          <input id="stockQty" type="number" min="0" placeholder="الكمية المتوفرة" required />
-          <input id="stockPrice" type="number" step="0.01" placeholder="سعر البيع" required />
-          <button type="submit" style="margin:0;">حفظ / إضافة للمخزن</button>
-        </form>
-        <table>
-          <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>إجراء</th></tr></thead>
-          <tbody id="stockBody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- 4. التقارير -->
+    <!-- 3. التقارير -->
     <section id="tab-reports" class="tab-section hidden">
       <div class="card">
         <h3 style="margin:0 0 8px;">التقارير</h3>
         <div class="grid">
-          <div class="stat"><div>مبيعات اليوم</div><div class="num" id="repToday">0</div></div>
-          <div class="stat"><div>قيمة المخزون التقديرية</div><div class="num" id="repStockValue">0</div></div>
+          <div class="stat"><div>مبيعات اليوم</div><div class="num" id="repToday">0.00</div></div>
+          <div class="stat"><div>صافي الربح الكلي</div><div class="num" id="repProfit">0.00</div></div>
+          <div class="stat"><div>قيمة المخزون (سعر البيع)</div><div class="num" id="repStockValue">0.00</div></div>
+          <div class="stat"><div>تكلفة المخزون (سعر الشراء)</div><div class="num" id="repStockCost">0.00</div></div>
         </div>
         <div class="row">
           <button class="secondary" id="printReportBtn" type="button">طباعة / حفظ PDF</button>
+        </div>
+        <h4 style="margin:18px 0 6px;">سجل المبيعات التفصيلي</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الصنف</th>
+                <th>النوع</th>
+                <th>الكمية</th>
+                <th>الإجمالي</th>
+                <th>الربح</th>
+                <th>التاريخ</th>
+              </tr>
+            </thead>
+            <tbody id="reportSalesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. المخزن -->
+    <section id="tab-stock" class="tab-section hidden">
+      <div class="card">
+        <h3 id="stockFormTitle" style="margin:0 0 8px;">إدارة المخزن</h3>
+        <form id="stockForm" class="grid">
+          <input id="stockName" type="text" placeholder="اسم الصنف" required />
+          <input id="stockQty" type="number" min="0" placeholder="الكمية المتوفرة" required />
+          <input id="stockCost" type="number" step="0.01" min="0" placeholder="سعر الشراء" required />
+          <input id="stockPrice" type="number" step="0.01" min="0" placeholder="سعر البيع" required />
+          <div class="actions">
+            <button id="stockSubmitBtn" type="submit" style="margin:0; flex:1;">حفظ / إضافة للمخزن</button>
+            <button id="cancelEditBtn" class="secondary hidden" type="button">إلغاء</button>
+          </div>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الصنف</th><th>الكمية</th><th>الشراء</th><th>البيع</th><th>إجراء</th></tr></thead>
+            <tbody id="stockBody"></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -191,11 +266,11 @@
     <!-- 5. الإعدادات -->
     <section id="tab-settings" class="tab-section hidden">
       <div class="card">
-        <h3 style="margin:0 0 8px;">إعدادات المحل والنسخ الاحتياطي</h3>
+        <h3 style="margin:0 0 8px;">إعدادات المنظومة والنسخ الاحتياطي</h3>
         <div class="grid">
           <div>
-            <label for="shopNameInput">اسم المحل</label>
-            <input id="shopNameInput" type="text" />
+            <label for="shopNameInput">اسم المنظومة</label>
+            <input id="shopNameInput" type="text" placeholder="مثال: منظومة مبيعات المستقبل" />
           </div>
           <div>
             <label for="shopPassInput">كلمة مرور المحل الجديدة</label>
@@ -212,20 +287,13 @@
         </div>
       </div>
     </section>
-
-    <nav class="nav" id="bottomNav">
-      <button type="button" data-tab="home" class="active">الرئيسية</button>
-      <button type="button" data-tab="sell">بيع</button>
-      <button type="button" data-tab="stock">المخزن</button>
-      <button type="button" data-tab="reports">التقارير</button>
-      <button type="button" data-tab="settings">الإعدادات</button>
-    </nav>
   </div>
 
   <script>
     const MASTER_SHA256 = "249958f3ea0ed2dad6131e16f577790df8c201e4a649396c49145ca1599a89f6";
     const MAX_ATTEMPTS = 5;
     const LOCK_SECONDS = 60;
+    let editingStockIndex = null;
 
     const STORAGE_KEYS = {
       auth: "shop_pos_auth_v1",
@@ -241,6 +309,14 @@
     async function sha256Hex(text) {
       const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
       return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function getSystemName() { return localStorage.getItem(STORAGE_KEYS.shopName) || "منظومة المبيعات"; }
+    function applySystemName(name) {
+      const clean = (name || "").trim() || "منظومة المبيعات";
+      document.getElementById("shopTitle").textContent = clean;
+      document.getElementById("shopNameInput").value = clean;
+      document.title = clean;
     }
 
     function getShopPassword() { return localStorage.getItem(STORAGE_KEYS.shopPass) || "1234"; }
@@ -280,41 +356,91 @@
       document.body.classList.toggle("light", (localStorage.getItem(STORAGE_KEYS.theme) || "dark") === "light");
     }
 
+    function resetStockForm() {
+      editingStockIndex = null;
+      document.getElementById("stockForm").reset();
+      document.getElementById("stockFormTitle").textContent = "إدارة المخزن";
+      document.getElementById("stockSubmitBtn").textContent = "حفظ / إضافة للمخزن";
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+    }
+
+    function startEditStock(idx) {
+      const item = getStock()[idx];
+      if (!item) return;
+      editingStockIndex = idx;
+      document.getElementById("stockName").value = item.name;
+      document.getElementById("stockQty").value = item.qty;
+      document.getElementById("stockCost").value = Number(item.cost || 0);
+      document.getElementById("stockPrice").value = Number(item.price || 0);
+      document.getElementById("stockFormTitle").textContent = "تعديل صنف في المخزن";
+      document.getElementById("stockSubmitBtn").textContent = "حفظ التعديل";
+      document.getElementById("cancelEditBtn").classList.remove("hidden");
+      document.getElementById("stockName").focus();
+    }
+
     function switchTab(tab) {
       document.querySelectorAll(".tab-section").forEach((el) => el.classList.add("hidden"));
       document.getElementById("tab-" + tab).classList.remove("hidden");
-      document.querySelectorAll("#bottomNav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll("#topNav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
       renderAll();
     }
 
     function renderAll() {
       const sales = getSales();
       const stock = getStock();
-      const totalSales = sales.reduce((sum, s) => sum + Number(s.total || 0), 0);
+      const totalSales = sales.reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
+      const netProfit = sales.reduce((sum, s) => {
+        const total = Number(s.total ?? s.price ?? 0);
+        const qty = Number(s.qty || 1);
+        const cost = Number(s.cost || 0);
+        return sum + (s.freeItem ? total : total - cost * qty);
+      }, 0);
       const todayStr = new Date().toLocaleDateString("ar");
-      const todaySales = sales.filter((s) => s.day === todayStr).reduce((sum, s) => sum + Number(s.total || 0), 0);
+      const todaySales = sales.filter((s) => s.day === todayStr).reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
       const lowStock = stock.filter((i) => Number(i.qty) <= 3).length;
       const stockValue = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.price), 0);
+      const stockCost = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.cost || 0), 0);
 
       document.getElementById("statTotalSales").textContent = totalSales.toFixed(2);
+      document.getElementById("statNetProfit").textContent = netProfit.toFixed(2);
       document.getElementById("statInvoices").textContent = sales.length;
       document.getElementById("statStockItems").textContent = stock.length;
       document.getElementById("statLowStock").textContent = lowStock;
       document.getElementById("repToday").textContent = todaySales.toFixed(2);
+      document.getElementById("repProfit").textContent = netProfit.toFixed(2);
       document.getElementById("repStockValue").textContent = stockValue.toFixed(2);
+      document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
 
       document.getElementById("salesBody").innerHTML = sales
-        .map((s) => `<tr><td>${esc(s.name)}</td><td>${s.qty}</td><td>${Number(s.total).toFixed(2)}</td><td>${esc(s.date)}</td></tr>`)
+        .map((s) => `<tr><td>${esc(s.name)}</td><td>${s.qty || 1}</td><td>${Number(s.total ?? s.price ?? 0).toFixed(2)}</td><td>${esc(s.date)}</td></tr>`)
+        .join("");
+
+      document.getElementById("reportSalesBody").innerHTML = sales
+        .map((s) => {
+          const total = Number(s.total ?? s.price ?? 0);
+          const qty = Number(s.qty || 1);
+          const cost = Number(s.cost || 0);
+          const profit = s.freeItem ? total : total - cost * qty;
+          const typeLabel = s.freeItem ? "صنف حر" : "مخزن";
+          return `<tr><td>${esc(s.name)}</td><td>${typeLabel}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td></tr>`;
+        })
         .join("");
 
       const stockBody = document.getElementById("stockBody");
       stockBody.innerHTML = stock
-        .map((i, idx) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${Number(i.price).toFixed(2)}</td><td><button class="danger" data-del="${idx}" type="button">حذف</button></td></tr>`)
+        .map((i, idx) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${Number(i.cost || 0).toFixed(2)}</td><td>${Number(i.price).toFixed(2)}</td><td><div class="actions"><button class="edit" data-edit="${idx}" type="button">تعديل</button><button class="danger" data-del="${idx}" type="button">حذف</button></div></td></tr>`)
         .join("");
+
+      stockBody.querySelectorAll("[data-edit]").forEach((btn) => {
+        btn.addEventListener("click", () => startEditStock(Number(btn.dataset.edit)));
+      });
+
       stockBody.querySelectorAll("[data-del]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const next = getStock().filter((_, i) => i !== Number(btn.dataset.del));
+          const delIdx = Number(btn.dataset.del);
+          const next = getStock().filter((_, i) => i !== delIdx);
           setStock(next);
+          if (editingStockIndex === delIdx) resetStockForm();
           renderAll();
         });
       });
@@ -332,9 +458,7 @@
       document.getElementById("appView").classList.remove("hidden");
       document.getElementById("logoutBtn").classList.remove("hidden");
       document.getElementById("roleBadge").textContent = role === "master" ? "دخول الماستر (استعادة)" : "صلاحية الإدارة";
-      const name = localStorage.getItem(STORAGE_KEYS.shopName) || "منظومة المبيعات";
-      document.getElementById("shopTitle").textContent = name;
-      document.getElementById("shopNameInput").value = name;
+      applySystemName(getSystemName());
       renderAll();
     }
 
@@ -357,8 +481,18 @@
       showApp(role);
     });
 
-    document.querySelectorAll("#bottomNav button").forEach((btn) => {
+    document.querySelectorAll("#topNav button").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById("qtyMinusBtn").addEventListener("click", () => {
+      const input = document.getElementById("itemQty");
+      input.value = Math.max(1, Number(input.value || 1) - 1);
+    });
+
+    document.getElementById("qtyPlusBtn").addEventListener("click", () => {
+      const input = document.getElementById("itemQty");
+      input.value = Math.max(1, Number(input.value || 1) + 1);
     });
 
     document.getElementById("saleStockSelect").addEventListener("change", (e) => {
@@ -380,19 +514,31 @@
       if (!name || Number.isNaN(price)) return;
 
       const stock = getStock();
-      if (idxVal !== "") {
+      let unitCost = 0;
+      const freeItem = idxVal === "";
+      if (!freeItem) {
         const item = stock[Number(idxVal)];
         if (!item || Number(item.qty) < qty) {
           alert("الكمية غير متوفرة في المخزن.");
           return;
         }
+        unitCost = Number(item.cost || 0);
         item.qty = Number(item.qty) - qty;
         setStock(stock);
       }
 
       const sales = getSales();
       const now = new Date();
-      sales.unshift({ name, qty, price, total: qty * price, day: now.toLocaleDateString("ar"), date: now.toLocaleString("ar") });
+      sales.unshift({
+        name,
+        qty,
+        price,
+        cost: unitCost,
+        freeItem,
+        total: qty * price,
+        day: now.toLocaleDateString("ar"),
+        date: now.toLocaleString("ar")
+      });
       setSales(sales);
       e.target.reset();
       document.getElementById("itemQty").value = 1;
@@ -403,20 +549,33 @@
       e.preventDefault();
       const name = document.getElementById("stockName").value.trim();
       const qty = Math.max(0, Number(document.getElementById("stockQty").value));
-      const price = Number(document.getElementById("stockPrice").value);
-      if (!name || Number.isNaN(price)) return;
+      const cost = Math.max(0, Number(document.getElementById("stockCost").value));
+      const price = Math.max(0, Number(document.getElementById("stockPrice").value));
+      if (!name || Number.isNaN(price) || Number.isNaN(cost)) return;
+
       const stock = getStock();
+      if (editingStockIndex !== null && stock[editingStockIndex]) {
+        stock[editingStockIndex] = { name, qty, cost, price };
+        setStock(stock);
+        resetStockForm();
+        renderAll();
+        return;
+      }
+
       const existing = stock.find((i) => i.name === name);
       if (existing) {
         existing.qty = Number(existing.qty) + qty;
+        existing.cost = cost;
         existing.price = price;
       } else {
-        stock.push({ name, qty, price });
+        stock.push({ name, qty, cost, price });
       }
       setStock(stock);
-      e.target.reset();
+      resetStockForm();
       renderAll();
     });
+
+    document.getElementById("cancelEditBtn").addEventListener("click", resetStockForm);
 
     document.getElementById("printReportBtn").addEventListener("click", () => window.print());
 
@@ -424,17 +583,17 @@
       const name = document.getElementById("shopNameInput").value.trim() || "منظومة المبيعات";
       const newPass = document.getElementById("shopPassInput").value.trim();
       localStorage.setItem(STORAGE_KEYS.shopName, name);
-      document.getElementById("shopTitle").textContent = name;
+      applySystemName(name);
       if (newPass) {
         localStorage.setItem(STORAGE_KEYS.shopPass, newPass);
         document.getElementById("shopPassInput").value = "";
       }
-      alert("تم حفظ إعدادات المحل.");
+      alert("تم حفظ إعدادات المنظومة.");
     });
 
     document.getElementById("exportBtn").addEventListener("click", () => {
       const payload = {
-        shopName: localStorage.getItem(STORAGE_KEYS.shopName) || "منظومة المبيعات",
+        shopName: getSystemName(),
         sales: getSales(),
         stock: getStock(),
         exportedAt: new Date().toISOString()
@@ -455,8 +614,8 @@
       if (data.shopName) localStorage.setItem(STORAGE_KEYS.shopName, data.shopName);
       if (Array.isArray(data.sales)) setSales(data.sales);
       if (Array.isArray(data.stock)) setStock(data.stock);
-      document.getElementById("shopTitle").textContent = localStorage.getItem(STORAGE_KEYS.shopName) || "منظومة المبيعات";
-      document.getElementById("shopNameInput").value = document.getElementById("shopTitle").textContent;
+      applySystemName(getSystemName());
+      resetStockForm();
       renderAll();
       alert("تم استيراد النسخة الاحتياطية.");
     });
@@ -473,6 +632,7 @@
     });
 
     applyTheme();
+    applySystemName(getSystemName());
     const activeRole = sessionStorage.getItem(STORAGE_KEYS.auth);
     if (activeRole) showApp(activeRole);
   </script>
