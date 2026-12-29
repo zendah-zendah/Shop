@@ -190,6 +190,11 @@
     .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
     .stat .num { font-size: 1.35rem; font-weight: 800; margin-top: 6px; color: var(--accent); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .invoice-print-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+    }
     .review-box {
       margin-top: 18px;
       padding: 14px;
@@ -298,9 +303,10 @@
           <div class="badge" id="roleBadge">متصل بـ Firebase</div>
           <h3 style="margin:0 0 8px;">ملخص المنظومة</h3>
           <div class="grid">
-            <div class="stat"><div>إجمالي المبيعات</div><div class="num" id="statTotalSales">0.00</div></div>
-            <div class="stat"><div>صافي الربح</div><div class="num" id="statNetProfit">0.00</div></div>
-            <div class="stat"><div>عدد الفواتير</div><div class="num" id="statInvoices">0</div></div>
+            <div class="stat"><div>الخزينة (إجمالي ثابت)</div><div class="num" id="statVault">0.00</div></div>
+            <div class="stat"><div>مبيعات اليوم</div><div class="num" id="statTodaySales">0.00</div></div>
+            <div class="stat"><div>ربح اليوم</div><div class="num" id="statTodayProfit">0.00</div></div>
+            <div class="stat"><div>فواتير اليوم</div><div class="num" id="statTodayInvoices">0</div></div>
           </div>
           <div class="sync-status" id="autoSyncStatus"></div>
         </div>
@@ -325,6 +331,17 @@
               <button id="cancelSaleEditBtn" class="secondary hidden" type="button">إلغاء</button>
             </div>
           </form>
+
+          <!-- طباعة فاتورة محددة أسفل البيع -->
+          <div class="invoice-print-box">
+            <h4 style="margin:0 0 8px;">طباعة فاتورة</h4>
+            <div class="row" style="margin-top:0;">
+              <select id="printInvoiceSelect" style="flex:1; min-width:200px;">
+                <option value="">اختر الفاتورة المراد طباعتها</option>
+              </select>
+              <button class="secondary" id="printInvoiceBtn" type="button">طباعة الفاتورة</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -333,7 +350,8 @@
           <h3 style="margin:0 0 8px;">التقارير</h3>
           <div class="grid">
             <div class="stat"><div>مبيعات اليوم</div><div class="num" id="repToday">0.00</div></div>
-            <div class="stat"><div>صافي الربح الكلي</div><div class="num" id="repProfit">0.00</div></div>
+            <div class="stat"><div>ربح اليوم</div><div class="num" id="repTodayProfit">0.00</div></div>
+            <div class="stat"><div>الخزينة (إجمالي ثابت)</div><div class="num" id="repVault">0.00</div></div>
             <div class="stat"><div>قيمة المخزون (سعر البيع)</div><div class="num" id="repStockValue">0.00</div></div>
             <div class="stat"><div>تكلفة المخزون (سعر الشراء)</div><div class="num" id="repStockCost">0.00</div></div>
           </div>
@@ -506,6 +524,18 @@
       return null;
     }
 
+    function isSameDay(sale, targetDate = new Date()) {
+      const dt = parseSaleDate(sale);
+      if (!dt) {
+        return sale?.day === targetDate.toLocaleDateString("ar");
+      }
+      return (
+        dt.getFullYear() === targetDate.getFullYear() &&
+        dt.getMonth() === targetDate.getMonth() &&
+        dt.getDate() === targetDate.getDate()
+      );
+    }
+
     function isSaleInRange(sale, fromStr, toStr) {
       if (!fromStr && !toStr) return true;
       const dt = parseSaleDate(sale);
@@ -542,6 +572,97 @@
       return { rows, totalQty, totalAmount, totalProfit, periodLabel };
     }
 
+    function openHtmlPrintWindow(html) {
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, "_blank", "noopener");
+      if (!win) {
+        const iframe = document.createElement("iframe");
+        iframe.style.position = "fixed";
+        iframe.style.right = "0";
+        iframe.style.bottom = "0";
+        iframe.style.width = "0";
+        iframe.style.height = "0";
+        iframe.style.border = "0";
+        iframe.src = url;
+        document.body.appendChild(iframe);
+        iframe.onload = () => {
+          setTimeout(() => {
+            iframe.contentWindow?.print();
+            setTimeout(() => {
+              iframe.remove();
+              URL.revokeObjectURL(url);
+            }, 1500);
+          }, 250);
+        };
+        return;
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    function printSelectedInvoice() {
+      const select = document.getElementById("printInvoiceSelect");
+      const sales = getSales();
+      const idx = select?.value === "" ? -1 : Number(select?.value);
+      const sale = idx >= 0 ? sales[idx] : null;
+      if (!sale) {
+        alert("اختر الفاتورة المراد طباعتها أولاً.");
+        return;
+      }
+      const shopName = getSystemName();
+      const qty = Math.max(1, Number(sale.qty || 1));
+      const total = Number(sale.total ?? sale.price ?? 0);
+      const unitPrice = Number(sale.price ?? total / qty);
+      const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>فاتورة - ${esc(shopName)}</title>
+  <style>
+    @page { size: 80mm auto; margin: 4mm; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; color: #111827; background: #fff; font-size: 13px; }
+    .receipt { max-width: 340px; margin: 0 auto; padding: 8px; }
+    .center { text-align: center; }
+    h2 { margin: 0 0 4px; font-size: 18px; color: #065f46; }
+    .muted { color: #4b5563; font-size: 11.5px; }
+    hr { border: none; border-top: 1px dashed #9ca3af; margin: 10px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 5px 2px; text-align: right; border-bottom: 1px solid #e5e7eb; }
+    .total-row td { font-weight: 800; font-size: 14px; border-top: 2px solid #065f46; border-bottom: none; padding-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="receipt">
+    <div class="center">
+      <h2>${esc(shopName)}</h2>
+      <div class="muted">فاتورة بيع رقم #${idx + 1}</div>
+      <div class="muted">${esc(sale.date || "")}</div>
+    </div>
+    <hr />
+    <table>
+      <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>${esc(sale.name)}</td>
+          <td>${qty}</td>
+          <td>${unitPrice.toFixed(2)}</td>
+          <td>${total.toFixed(2)}</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr class="total-row"><td colspan="3">الإجمالي</td><td>${total.toFixed(2)}</td></tr>
+      </tfoot>
+    </table>
+    <hr />
+    <div class="center muted">النوع: ${sale.freeItem ? "صنف حر" : "مخزن"} — شكراً لتعاملكم معنا</div>
+  </div>
+  <script>window.addEventListener("load", () => setTimeout(() => window.print(), 200));<\/script>
+</body>
+</html>`;
+      openHtmlPrintWindow(html);
+    }
+
     function buildReportHtml(mode) {
       const shopName = getSystemName();
       const { rows, totalQty, totalAmount, totalProfit, periodLabel } = getFilteredSalesReportData();
@@ -562,10 +683,6 @@
             </tr>`;
           }).join("")
         : `<tr><td colspan="7" style="text-align:center;">لا توجد مبيعات في الفترة المحددة.</td></tr>`;
-
-      const autoActionScript = mode === "pdf"
-        ? `window.addEventListener("load", () => setTimeout(() => window.print(), 250));`
-        : `window.addEventListener("load", () => setTimeout(() => window.print(), 200));`;
 
       return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -632,7 +749,7 @@
     </tfoot>
   </table>
   <div class="hint">${mode === "pdf" ? "في نافذة المشاركة/الطباعة في Safari اختر «حفظ في الملفات» أو «Save as PDF»." : "اختر الطابعة المناسبة ثم اضغط طباعة."}</div>
-  <script>${autoActionScript}<\/script>
+  <script>window.addEventListener("load", () => setTimeout(() => window.print(), 220));<\/script>
 </body>
 </html>`;
     }
@@ -643,32 +760,7 @@
         alert("لا توجد مبيعات في الفترة المحددة للطباعة أو الحفظ.");
         return;
       }
-      const html = buildReportHtml(mode);
-      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const win = window.open(url, "_blank", "noopener");
-      if (!win) {
-        const iframe = document.createElement("iframe");
-        iframe.style.position = "fixed";
-        iframe.style.right = "0";
-        iframe.style.bottom = "0";
-        iframe.style.width = "0";
-        iframe.style.height = "0";
-        iframe.style.border = "0";
-        iframe.src = url;
-        document.body.appendChild(iframe);
-        iframe.onload = () => {
-          setTimeout(() => {
-            iframe.contentWindow?.print();
-            setTimeout(() => {
-              iframe.remove();
-              URL.revokeObjectURL(url);
-            }, 1500);
-          }, 250);
-        };
-        return;
-      }
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      openHtmlPrintWindow(buildReportHtml(mode));
     }
 
     function setSyncStatus(msg) {
@@ -1092,20 +1184,40 @@
     function renderAll() {
       const sales = getSales();
       const stock = getStock();
-      const totalSales = sales.reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
-      const netProfit = sales.reduce((sum, s) => sum + calcSaleProfit(s), 0);
-      const todayStr = new Date().toLocaleDateString("ar");
-      const todaySales = sales.filter((s) => s.day === todayStr).reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
+
+      // الخزينة: إجمالي ثابت لكل المبيعات المحفوظة
+      const vaultTotal = sales.reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
+
+      // اليوم بيومه
+      const todaySalesList = sales.filter((s) => isSameDay(s));
+      const todaySales = todaySalesList.reduce((sum, s) => sum + Number(s.total ?? s.price ?? 0), 0);
+      const todayProfit = todaySalesList.reduce((sum, s) => sum + calcSaleProfit(s), 0);
+
       const stockValue = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.price), 0);
       const stockCost = stock.reduce((sum, i) => sum + Number(i.qty) * Number(i.cost || 0), 0);
 
-      document.getElementById("statTotalSales").textContent = totalSales.toFixed(2);
-      document.getElementById("statNetProfit").textContent = netProfit.toFixed(2);
-      document.getElementById("statInvoices").textContent = sales.length;
+      document.getElementById("statVault").textContent = vaultTotal.toFixed(2);
+      document.getElementById("statTodaySales").textContent = todaySales.toFixed(2);
+      document.getElementById("statTodayProfit").textContent = todayProfit.toFixed(2);
+      document.getElementById("statTodayInvoices").textContent = todaySalesList.length;
+
       document.getElementById("repToday").textContent = todaySales.toFixed(2);
-      document.getElementById("repProfit").textContent = netProfit.toFixed(2);
+      document.getElementById("repTodayProfit").textContent = todayProfit.toFixed(2);
+      document.getElementById("repVault").textContent = vaultTotal.toFixed(2);
       document.getElementById("repStockValue").textContent = stockValue.toFixed(2);
       document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
+
+      const printSelect = document.getElementById("printInvoiceSelect");
+      if (printSelect) {
+        const prevPrint = printSelect.value;
+        printSelect.innerHTML =
+          '<option value="">اختر الفاتورة المراد طباعتها</option>' +
+          sales.map((s, idx) => {
+            const total = Number(s.total ?? s.price ?? 0).toFixed(2);
+            return `<option value="${idx}">#${idx + 1} - ${esc(s.name)} (${total}) - ${esc(s.date || "")}</option>`;
+          }).join("");
+        if (prevPrint && sales[Number(prevPrint)]) printSelect.value = prevPrint;
+      }
 
       const { rows: filteredSales, totalQty: rangeQtyTotal, totalAmount: rangeSalesTotal, totalProfit: rangeProfitTotal } = getFilteredSalesReportData();
 
@@ -1142,6 +1254,8 @@
       select.innerHTML = '<option value="">صنف حر (بدون خصم مخزن)</option>' + stock.map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`).join("");
       if (prev && stock[Number(prev)]) select.value = prev;
     }
+
+    document.getElementById("printInvoiceBtn")?.addEventListener("click", printSelectedInvoice);
 
     document.getElementById("searchRangeBtn")?.addEventListener("click", () => {
       const fromVal = document.getElementById("dateFromInput").value;
