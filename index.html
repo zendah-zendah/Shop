@@ -125,9 +125,7 @@
       display: flex;
       align-items: center;
     }
-    .pass-wrap input {
-      padding-left: 46px;
-    }
+    .pass-wrap input { padding-left: 46px; }
     .pass-toggle {
       position: absolute;
       left: 8px;
@@ -148,26 +146,14 @@
       align-items: center;
       justify-content: center;
     }
-    .pass-toggle:hover,
-    .pass-toggle:focus {
-      color: var(--accent);
-    }
+    .pass-toggle:hover, .pass-toggle:focus { color: var(--accent); }
     button { background: var(--accent); color: #06281e; font-weight: 700; border: none; cursor: pointer; margin-top: 10px; }
     button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); width: auto; margin-top: 0; padding: 8px 12px; font-size: 14px; }
     button.edit { background: var(--warn); color: #1f1600; width: auto; margin-top: 0; padding: 6px 10px; font-size: 14px; }
     button.danger { background: var(--danger); color: #fff; width: auto; margin-top: 0; padding: 6px 10px; font-size: 14px; }
     .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .qty-box {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      direction: ltr;
-    }
-    .qty-box input {
-      text-align: center;
-      flex: 1;
-      min-width: 0;
-    }
+    .qty-box { display: flex; align-items: center; gap: 6px; direction: ltr; }
+    .qty-box input { text-align: center; flex: 1; min-width: 0; }
     .qty-btn {
       width: 46px;
       height: 42px;
@@ -192,6 +178,8 @@
     th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: right; white-space: nowrap; }
     .hidden { display: none; }
   </style>
+  <!-- الخطوة 1: تضمين مكتبة Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div class="topbar">
@@ -209,7 +197,7 @@
   <div class="card login-card" id="loginView">
     <h2 style="margin:0 0 8px;">تسجيل الدخول</h2>
     <form id="loginForm">
-      <label for="username">اسم المستخدم</label>
+      <label for="username">اسم المستخدم أو البريد السحابي</label>
       <input id="username" type="text" value="admin" autocomplete="username" required />
       <label for="password">كلمة المرور</label>
       <div class="pass-wrap">
@@ -380,6 +368,17 @@
       theme: "shop_pos_theme_v1"
     };
 
+    // الخطوة 2: مفاتيح الاتصال والمتغير العام (anon public فقط)
+    const SUPABASE_URL = "https://YOUR_PROJECT_ID.supabase.co";
+    const SUPABASE_ANON_KEY = "YOUR_ANON_PUBLIC_KEY";
+    const cloudEnabled =
+      SUPABASE_URL.startsWith("https://") &&
+      !SUPABASE_URL.includes("YOUR_PROJECT_ID") &&
+      SUPABASE_ANON_KEY !== "YOUR_ANON_PUBLIC_KEY" &&
+      Boolean(window.supabase);
+    const sb = cloudEnabled ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    let currentShopId = null;
+
     const REMEMBER_KEYS = {
       remember: "shop_pos_remember_v1",
       savedUser: "shop_pos_saved_user_v1",
@@ -388,11 +387,7 @@
 
     const esc = (s) =>
       String(s ?? "").replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
 
     async function sha256Hex(text) {
@@ -483,18 +478,115 @@
       return false;
     }
 
+    // الخطوة 3: تسجيل الدخول السحابي وإنشاء المحل (مع إبقاء المحلي كاحتياط)
+    async function ensureShopExists(userId) {
+      if (!sb || !userId) return;
+      let { data: shop } = await sb.from("shops").select("*").eq("owner_id", userId).maybeSingle();
+      if (!shop) {
+        const { data: created, error } = await sb
+          .from("shops")
+          .insert([{ owner_id: userId, name: getSystemName() }])
+          .select()
+          .single();
+        if (!error) shop = created;
+      }
+      if (shop) {
+        currentShopId = shop.id;
+        localStorage.setItem(STORAGE_KEYS.shopName, shop.name);
+      }
+    }
+
+    async function signInCloud(email, password) {
+      if (!sb) return null;
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error || !data?.user) return null;
+      await ensureShopExists(data.user.id);
+      return data.user;
+    }
+
     async function verifyCredentials(username, password) {
       if (isLocked()) return { ok: false, reason: "locked" };
       const cleanUser = (username || "").trim();
+
+      if (cloudEnabled && cleanUser.includes("@")) {
+        const user = await signInCloud(cleanUser, password || "");
+        if (user) {
+          sessionStorage.removeItem("pos_fail_count");
+          sessionStorage.removeItem("pos_lock_until");
+          return { ok: true, isMaster: false, cloud: true };
+        }
+        return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
+      }
+
       const inputHash = await sha256Hex(password || "");
       const isMaster = MASTER_SHA256.length === 64 && inputHash === MASTER_SHA256.toLowerCase();
       const isShop = cleanUser === "admin" && password === getShopPassword();
       if (isMaster || isShop) {
         sessionStorage.removeItem("pos_fail_count");
         sessionStorage.removeItem("pos_lock_until");
-        return { ok: true, isMaster };
+        return { ok: true, isMaster, cloud: false };
       }
       return { ok: false, reason: registerFailure() ? "locked" : "invalid" };
+    }
+
+    // الخطوة 4: مزامنة الجلب والحفظ مع الكاش المحلي
+    async function syncFromCloud() {
+      if (!sb || !currentShopId) return;
+      const [stockRes, salesRes] = await Promise.all([
+        sb.from("stock_items").select("*").eq("shop_id", currentShopId),
+        sb.from("sales_records").select("*").eq("shop_id", currentShopId).order("created_at", { ascending: false })
+      ]);
+      if (!stockRes.error && Array.isArray(stockRes.data)) {
+        setStock(stockRes.data.map((i) => ({
+          id: i.id,
+          name: i.name,
+          qty: Number(i.qty || 0),
+          cost: Number(i.cost || 0),
+          price: Number(i.price || 0)
+        })));
+      }
+      if (!salesRes.error && Array.isArray(salesRes.data)) {
+        setSales(salesRes.data.map((s) => ({
+          id: s.id,
+          name: s.name,
+          qty: Number(s.qty || 1),
+          price: Number(s.price || 0),
+          cost: Number(s.cost || 0),
+          freeItem: Boolean(s.free_item),
+          total: Number(s.total || 0),
+          day: new Date(s.created_at).toLocaleDateString("ar"),
+          date: new Date(s.created_at).toLocaleString("ar")
+        })));
+      }
+      renderAll();
+    }
+
+    async function addSaleToCloud(saleObj) {
+      if (!sb || !currentShopId) return;
+      const { error } = await sb.from("sales_records").insert([{
+        shop_id: currentShopId,
+        name: saleObj.name,
+        qty: saleObj.qty,
+        price: saleObj.price,
+        cost: saleObj.cost,
+        free_item: saleObj.freeItem,
+        total: saleObj.total
+      }]);
+      if (!error) await syncFromCloud();
+    }
+
+    async function pushStockToCloud(stockArr) {
+      if (!sb || !currentShopId) return;
+      await sb.from("stock_items").delete().eq("shop_id", currentShopId);
+      if (stockArr.length) {
+        await sb.from("stock_items").insert(stockArr.map((i) => ({
+          shop_id: currentShopId,
+          name: i.name,
+          qty: Number(i.qty || 0),
+          cost: Number(i.cost || 0),
+          price: Number(i.price || 0)
+        })));
+      }
     }
 
     function applyTheme() {
@@ -515,12 +607,9 @@
       if (!sale) return;
       editingSaleIndex = idx;
       switchTab("sell");
-
       const stock = getStock();
       const matchedStockIdx = !sale.freeItem ? stock.findIndex((i) => i.name === sale.name) : -1;
-      const select = document.getElementById("saleStockSelect");
-      select.value = matchedStockIdx >= 0 ? String(matchedStockIdx) : "";
-
+      document.getElementById("saleStockSelect").value = matchedStockIdx >= 0 ? String(matchedStockIdx) : "";
       document.getElementById("itemName").value = sale.name || "";
       document.getElementById("itemQty").value = Math.max(1, Number(sale.qty || 1));
       const qty = Math.max(1, Number(sale.qty || 1));
@@ -532,25 +621,16 @@
       document.getElementById("itemName").focus();
     }
 
-    function deleteSale(idx) {
+    async function deleteSale(idx) {
       const sales = getSales();
       const sale = sales[idx];
       if (!sale) return;
-
       const qty = Math.max(1, Number(sale.qty || 1));
       const total = Number(sale.total ?? sale.price ?? 0).toFixed(2);
       const isFromStock = !sale.freeItem;
-
-      const note = isFromStock
-        ? `سيتم إرجاع الكمية (${qty}) إلى المخزن تلقائياً.`
-        : `هذا صنف حر، لن يتم تعديل المخزن.`;
-
+      const note = isFromStock ? `سيتم إرجاع الكمية (${qty}) إلى المخزن تلقائياً.` : `هذا صنف حر، لن يتم تعديل المخزن.`;
       const ok = confirm(
-        `تحذير: هل أنت متأكد من حذف الفاتورة التالية؟\n` +
-        `الصنف: ${sale.name || "-"}\n` +
-        `الكمية: ${qty}\n` +
-        `الإجمالي: ${total}\n` +
-        `${note}`
+        `تحذير: هل أنت متأكد من حذف الفاتورة التالية؟\nالصنف: ${sale.name || "-"}\nالكمية: ${qty}\nالإجمالي: ${total}\n${note}`
       );
       if (!ok) return;
 
@@ -560,13 +640,17 @@
         if (stockItem) {
           stockItem.qty = Number(stockItem.qty || 0) + qty;
           setStock(stock);
+          await pushStockToCloud(stock);
         } else {
           alert(`تم حذف الفاتورة، لكن الصنف "${sale.name}" غير موجود حالياً في المخزن لإرجاع الكمية.`);
         }
       }
 
-      const next = sales.filter((_, i) => i !== idx);
-      setSales(next);
+      if (sb && currentShopId && sale.id) {
+        await sb.from("sales_records").delete().eq("id", sale.id).eq("shop_id", currentShopId);
+      }
+
+      setSales(sales.filter((_, i) => i !== idx));
       if (editingSaleIndex === idx) resetSaleForm();
       renderAll();
     }
@@ -601,12 +685,8 @@
     }
 
     function bindSaleRowActions(container) {
-      container.querySelectorAll("[data-edit-sale]").forEach((btn) => {
-        btn.addEventListener("click", () => startEditSale(Number(btn.dataset.editSale)));
-      });
-      container.querySelectorAll("[data-del-sale]").forEach((btn) => {
-        btn.addEventListener("click", () => deleteSale(Number(btn.dataset.delSale)));
-      });
+      container.querySelectorAll("[data-edit-sale]").forEach((btn) => btn.addEventListener("click", () => startEditSale(Number(btn.dataset.editSale))));
+      container.querySelectorAll("[data-del-sale]").forEach((btn) => btn.addEventListener("click", () => deleteSale(Number(btn.dataset.delSale))));
     }
 
     function renderAll() {
@@ -636,62 +716,48 @@
       document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
 
       const salesBody = document.getElementById("salesBody");
-      salesBody.innerHTML = sales
-        .map((s, idx) => `<tr><td>${esc(s.name)}</td><td>${s.qty || 1}</td><td>${Number(s.total ?? s.price ?? 0).toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`)
-        .join("");
+      salesBody.innerHTML = sales.map((s, idx) => `<tr><td>${esc(s.name)}</td><td>${s.qty || 1}</td><td>${Number(s.total ?? s.price ?? 0).toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`).join("");
       bindSaleRowActions(salesBody);
 
       const reportSalesBody = document.getElementById("reportSalesBody");
-      reportSalesBody.innerHTML = sales
-        .map((s, idx) => {
-          const total = Number(s.total ?? s.price ?? 0);
-          const qty = Number(s.qty || 1);
-          const cost = Number(s.cost || 0);
-          const profit = s.freeItem ? total : total - cost * qty;
-          const typeLabel = s.freeItem ? "صنف حر" : "مخزن";
-          return `<tr><td>${esc(s.name)}</td><td>${typeLabel}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`;
-        })
-        .join("");
+      reportSalesBody.innerHTML = sales.map((s, idx) => {
+        const total = Number(s.total ?? s.price ?? 0);
+        const qty = Number(s.qty || 1);
+        const cost = Number(s.cost || 0);
+        const profit = s.freeItem ? total : total - cost * qty;
+        return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "صنف حر" : "مخزن"}</td><td>${qty}</td><td>${total.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>${esc(s.date)}</td><td><div class="actions"><button class="edit" data-edit-sale="${idx}" type="button">تعديل</button><button class="danger" data-del-sale="${idx}" type="button">حذف</button></div></td></tr>`;
+      }).join("");
       bindSaleRowActions(reportSalesBody);
 
       const stockBody = document.getElementById("stockBody");
-      stockBody.innerHTML = stock
-        .map((i, idx) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${Number(i.cost || 0).toFixed(2)}</td><td>${Number(i.price).toFixed(2)}</td><td><div class="actions"><button class="edit" data-edit="${idx}" type="button">تعديل</button><button class="danger" data-del="${idx}" type="button">حذف</button></div></td></tr>`)
-        .join("");
+      stockBody.innerHTML = stock.map((i, idx) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${Number(i.cost || 0).toFixed(2)}</td><td>${Number(i.price).toFixed(2)}</td><td><div class="actions"><button class="edit" data-edit="${idx}" type="button">تعديل</button><button class="danger" data-del="${idx}" type="button">حذف</button></div></td></tr>`).join("");
 
-      stockBody.querySelectorAll("[data-edit]").forEach((btn) => {
-        btn.addEventListener("click", () => startEditStock(Number(btn.dataset.edit)));
-      });
-
-      stockBody.querySelectorAll("[data-del]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const delIdx = Number(btn.dataset.del);
-          const item = getStock()[delIdx];
-          if (!item) return;
-          const ok = confirm(`تحذير: هل أنت متأكد من حذف الصنف "${item.name}" من المخزن؟`);
-          if (!ok) return;
-          const next = getStock().filter((_, i) => i !== delIdx);
-          setStock(next);
-          if (editingStockIndex === delIdx) resetStockForm();
-          renderAll();
-        });
-      });
+      stockBody.querySelectorAll("[data-edit]").forEach((btn) => btn.addEventListener("click", () => startEditStock(Number(btn.dataset.edit))));
+      stockBody.querySelectorAll("[data-del]").forEach((btn) => btn.addEventListener("click", async () => {
+        const delIdx = Number(btn.dataset.del);
+        const item = getStock()[delIdx];
+        if (!item || !confirm(`تحذير: هل أنت متأكد من حذف الصنف "${item.name}" من المخزن؟`)) return;
+        const next = getStock().filter((_, i) => i !== delIdx);
+        setStock(next);
+        await pushStockToCloud(next);
+        if (editingStockIndex === delIdx) resetStockForm();
+        renderAll();
+      }));
 
       const select = document.getElementById("saleStockSelect");
       const prev = select.value;
-      select.innerHTML = '<option value="">صنف حر (بدون خصم مخزن)</option>' + stock
-        .map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`)
-        .join("");
+      select.innerHTML = '<option value="">صنف حر (بدون خصم مخزن)</option>' + stock.map((i, idx) => `<option value="${idx}">${esc(i.name)} (متوفر: ${i.qty})</option>`).join("");
       if (prev && stock[Number(prev)]) select.value = prev;
     }
 
-    function showApp(role) {
+    async function showApp(role, isCloud = false) {
       document.getElementById("loginView").classList.add("hidden");
       document.getElementById("appView").classList.remove("hidden");
       document.getElementById("logoutBtn").classList.remove("hidden");
-      document.getElementById("roleBadge").textContent = role === "master" ? "دخول الماستر (استعادة)" : "صلاحية الإدارة";
+      document.getElementById("roleBadge").textContent = isCloud ? "متصل بالسحابة (RLS)" : role === "master" ? "دخول الماستر (استعادة)" : "صلاحية الإدارة";
       applySystemName(getSystemName());
       renderAll();
+      if (isCloud || currentShopId) await syncFromCloud();
     }
 
     const togglePassBtn = document.getElementById("togglePassBtn");
@@ -702,10 +768,7 @@
         passwordInput.type = isHidden ? "text" : "password";
         togglePassBtn.textContent = isHidden ? "🙈" : "👁";
         togglePassBtn.setAttribute("aria-pressed", String(isHidden));
-        togglePassBtn.setAttribute(
-          "aria-label",
-          isHidden ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"
-        );
+        togglePassBtn.setAttribute("aria-label", isHidden ? "إخفاء كلمة المرور" : "إظهار كلمة المرور");
       });
     }
 
@@ -714,47 +777,37 @@
       const username = document.getElementById("username").value;
       const password = document.getElementById("password").value;
       const remember = document.getElementById("rememberMe").checked;
-
       const res = await verifyCredentials(username, password);
       const err = document.getElementById("loginError");
       if (!res.ok) {
-        err.textContent = res.reason === "locked"
-          ? `تم القفل مؤقتاً لمدة ${LOCK_SECONDS} ثانية بسبب محاولات متكررة.`
-          : "اسم المستخدم أو كلمة المرور غير صحيحة";
+        err.textContent = res.reason === "locked" ? `تم القفل مؤقتاً لمدة ${LOCK_SECONDS} ثانية بسبب محاولات متكررة.` : "اسم المستخدم أو كلمة المرور غير صحيحة";
         return;
       }
       err.textContent = "";
       saveRememberedCredentials(username, password, remember);
       const role = res.isMaster ? "master" : "admin";
       sessionStorage.setItem(STORAGE_KEYS.auth, role);
-      showApp(role);
+      await showApp(role, res.cloud);
     });
 
-    document.querySelectorAll("#topNav button").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-    });
-
+    document.querySelectorAll("#topNav button").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
     document.getElementById("qtyMinusBtn").addEventListener("click", () => {
       const input = document.getElementById("itemQty");
       input.value = Math.max(1, Number(input.value || 1) - 1);
     });
-
     document.getElementById("qtyPlusBtn").addEventListener("click", () => {
       const input = document.getElementById("itemQty");
       input.value = Math.max(1, Number(input.value || 1) + 1);
     });
-
     document.getElementById("saleStockSelect").addEventListener("change", (e) => {
-      const idx = e.target.value;
-      if (idx === "") return;
-      const item = getStock()[Number(idx)];
+      const item = e.target.value === "" ? null : getStock()[Number(e.target.value)];
       if (item) {
         document.getElementById("itemName").value = item.name;
         document.getElementById("itemPrice").value = item.price;
       }
     });
 
-    document.getElementById("saleForm").addEventListener("submit", (e) => {
+    document.getElementById("saleForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const idxVal = document.getElementById("saleStockSelect").value;
       const name = document.getElementById("itemName").value.trim();
@@ -770,17 +823,13 @@
         const oldQty = Math.max(1, Number(old.qty || 1));
         const newFreeItem = idxVal === "";
         let nextCost = Number(old.cost || 0);
-
         if (!old.freeItem && newFreeItem) {
           const oldStockItem = stock.find((i) => i.name === old.name);
           if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
           nextCost = 0;
         } else if (old.freeItem && !newFreeItem) {
           const target = stock[Number(idxVal)];
-          if (!target || Number(target.qty) < qty) {
-            alert("الكمية غير متوفرة في المخزن.");
-            return;
-          }
+          if (!target || Number(target.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
           target.qty = Number(target.qty) - qty;
           nextCost = Number(target.cost || 0);
         } else if (!old.freeItem && !newFreeItem) {
@@ -788,34 +837,24 @@
           const newStockItem = stock[Number(idxVal)];
           if (oldStockItem && newStockItem && oldStockItem.name === newStockItem.name) {
             const diff = qty - oldQty;
-            if (diff > 0 && Number(newStockItem.qty) < diff) {
-              alert("الكمية غير متوفرة في المخزن.");
-              return;
-            }
+            if (diff > 0 && Number(newStockItem.qty) < diff) return alert("الكمية غير متوفرة في المخزن.");
             newStockItem.qty = Number(newStockItem.qty) - diff;
             nextCost = Number(newStockItem.cost || old.cost || 0);
           } else {
             if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + oldQty;
-            if (!newStockItem || Number(newStockItem.qty) < qty) {
-              alert("الكمية غير متوفرة في المخزن.");
-              return;
-            }
+            if (!newStockItem || Number(newStockItem.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
             newStockItem.qty = Number(newStockItem.qty) - qty;
             nextCost = Number(newStockItem.cost || 0);
           }
         }
-
         setStock(stock);
-        sales[editingSaleIndex] = {
-          ...old,
-          name,
-          qty,
-          price,
-          cost: nextCost,
-          freeItem: newFreeItem,
-          total: qty * price
-        };
+        await pushStockToCloud(stock);
+        const updatedSale = { ...old, name, qty, price, cost: nextCost, freeItem: newFreeItem, total: qty * price };
+        sales[editingSaleIndex] = updatedSale;
         setSales(sales);
+        if (sb && currentShopId && old.id) {
+          await sb.from("sales_records").update({ name, qty, price, cost: nextCost, free_item: newFreeItem, total: qty * price }).eq("id", old.id).eq("shop_id", currentShopId);
+        }
         resetSaleForm();
         renderAll();
         return;
@@ -825,34 +864,25 @@
       const freeItem = idxVal === "";
       if (!freeItem) {
         const item = stock[Number(idxVal)];
-        if (!item || Number(item.qty) < qty) {
-          alert("الكمية غير متوفرة في المخزن.");
-          return;
-        }
+        if (!item || Number(item.qty) < qty) return alert("الكمية غير متوفرة في المخزن.");
         unitCost = Number(item.cost || 0);
         item.qty = Number(item.qty) - qty;
         setStock(stock);
+        await pushStockToCloud(stock);
       }
 
       const now = new Date();
-      sales.unshift({
-        name,
-        qty,
-        price,
-        cost: unitCost,
-        freeItem,
-        total: qty * price,
-        day: now.toLocaleDateString("ar"),
-        date: now.toLocaleString("ar")
-      });
+      const newSale = { name, qty, price, cost: unitCost, freeItem, total: qty * price, day: now.toLocaleDateString("ar"), date: now.toLocaleString("ar") };
+      sales.unshift(newSale);
       setSales(sales);
+      await addSaleToCloud(newSale);
       resetSaleForm();
       renderAll();
     });
 
     document.getElementById("cancelSaleEditBtn").addEventListener("click", resetSaleForm);
 
-    document.getElementById("stockForm").addEventListener("submit", (e) => {
+    document.getElementById("stockForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = document.getElementById("stockName").value.trim();
       const qty = Math.max(0, Number(document.getElementById("stockQty").value));
@@ -862,35 +892,34 @@
 
       const stock = getStock();
       if (editingStockIndex !== null && stock[editingStockIndex]) {
-        stock[editingStockIndex] = { name, qty, cost, price };
-        setStock(stock);
-        resetStockForm();
-        renderAll();
-        return;
-      }
-
-      const existing = stock.find((i) => i.name === name);
-      if (existing) {
-        existing.qty = Number(existing.qty) + qty;
-        existing.cost = cost;
-        existing.price = price;
+        stock[editingStockIndex] = { ...stock[editingStockIndex], name, qty, cost, price };
       } else {
-        stock.push({ name, qty, cost, price });
+        const existing = stock.find((i) => i.name === name);
+        if (existing) {
+          existing.qty = Number(existing.qty) + qty;
+          existing.cost = cost;
+          existing.price = price;
+        } else {
+          stock.push({ name, qty, cost, price });
+        }
       }
       setStock(stock);
+      await pushStockToCloud(stock);
       resetStockForm();
       renderAll();
     });
 
     document.getElementById("cancelEditBtn").addEventListener("click", resetStockForm);
-
     document.getElementById("printReportBtn").addEventListener("click", () => window.print());
 
-    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+    document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
       const name = document.getElementById("shopNameInput").value.trim() || "منظومة المبيعات";
       const newPass = document.getElementById("shopPassInput").value.trim();
       localStorage.setItem(STORAGE_KEYS.shopName, name);
       applySystemName(name);
+      if (sb && currentShopId) {
+        await sb.from("shops").update({ name, updated_at: new Date().toISOString() }).eq("id", currentShopId);
+      }
       if (newPass) {
         localStorage.setItem(STORAGE_KEYS.shopPass, newPass);
         document.getElementById("shopPassInput").value = "";
@@ -899,12 +928,7 @@
     });
 
     document.getElementById("exportBtn").addEventListener("click", () => {
-      const payload = {
-        shopName: getSystemName(),
-        sales: getSales(),
-        stock: getStock(),
-        exportedAt: new Date().toISOString()
-      };
+      const payload = { shopName: getSystemName(), sales: getSales(), stock: getStock(), exportedAt: new Date().toISOString() };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -921,7 +945,10 @@
         const data = JSON.parse(await file.text());
         if (data.shopName) localStorage.setItem(STORAGE_KEYS.shopName, String(data.shopName));
         if (Array.isArray(data.sales)) setSales(data.sales);
-        if (Array.isArray(data.stock)) setStock(data.stock);
+        if (Array.isArray(data.stock)) {
+          setStock(data.stock);
+          await pushStockToCloud(data.stock);
+        }
         applySystemName(getSystemName());
         resetSaleForm();
         resetStockForm();
@@ -940,7 +967,8 @@
       applyTheme();
     });
 
-    document.getElementById("logoutBtn").addEventListener("click", () => {
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      if (sb) await sb.auth.signOut().catch(() => {});
       if (passwordInput) passwordInput.type = "password";
       if (togglePassBtn) {
         togglePassBtn.textContent = "👁";
@@ -961,7 +989,7 @@
     applySystemName(getSystemName());
     loadRememberedCredentials();
     const activeRole = sessionStorage.getItem(STORAGE_KEYS.auth);
-    if (activeRole) showApp(activeRole);
+    if (activeRole) showApp(activeRole, false);
   </script>
 </body>
 </html>
