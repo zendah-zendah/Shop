@@ -790,4 +790,94 @@
       if (editingStockIndex !== null && stock[editingStockIndex]) {
         stock[editingStockIndex] = { ...stock[editingStockIndex], name, qty, cost, price };
       } else {
-        const existing =
+        const existing = stock.find((i) => i.name === name);
+        if (existing) {
+          existing.qty = Number(existing.qty) + qty;
+          existing.cost = cost;
+          existing.price = price;
+        } else {
+          stock.push({ name, qty, cost, price });
+        }
+      }
+      setStock(stock);
+      resetStockForm();
+      renderAll();
+    });
+
+    document.getElementById("cancelEditBtn").addEventListener("click", resetStockForm);
+    document.getElementById("printReportBtn").addEventListener("click", () => window.print());
+
+    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+      const name = document.getElementById("shopNameInput").value.trim() || "منظومة المبيعات";
+      const newPass = document.getElementById("shopPassInput").value.trim();
+      localStorage.setItem(STORAGE_KEYS.shopName, name);
+      applySystemName(name);
+      if (newPass) {
+        localStorage.setItem(STORAGE_KEYS.shopPass, newPass);
+        document.getElementById("shopPassInput").value = "";
+      }
+      alert("تم حفظ إعدادات المنظومة.");
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const payload = { shopName: getSystemName(), sales: getSales(), stock: getStock(), exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "shop-backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("importFile").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (data.shopName) localStorage.setItem(STORAGE_KEYS.shopName, String(data.shopName));
+        if (Array.isArray(data.sales)) setSales(data.sales);
+        if (Array.isArray(data.stock)) setStock(data.stock);
+        applySystemName(getSystemName());
+        resetSaleForm();
+        resetStockForm();
+        renderAll();
+        alert("تم استيراد النسخة الاحتياطية.");
+      } catch {
+        alert("ملف النسخة الاحتياطية غير صالح.");
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const next = (localStorage.getItem(STORAGE_KEYS.theme) || "dark") === "dark" ? "light" : "dark";
+      localStorage.setItem(STORAGE_KEYS.theme, next);
+      applyTheme();
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      if (passwordInput) passwordInput.type = "password";
+      if (togglePassBtn) {
+        togglePassBtn.textContent = "👁";
+        togglePassBtn.setAttribute("aria-pressed", "false");
+        togglePassBtn.setAttribute("aria-label", "إظهار كلمة المرور");
+      }
+      sessionStorage.removeItem(STORAGE_KEYS.auth);
+      location.reload();
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/Shop/sw.js").catch(() => {});
+      });
+    }
+
+    applyTheme();
+    applySystemName(getSystemName());
+    loadRememberedCredentials();
+    const activeRole = sessionStorage.getItem(STORAGE_KEYS.auth);
+    if (activeRole) showApp(activeRole);
+  </script>
+</body>
+</html>
