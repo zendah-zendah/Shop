@@ -335,7 +335,6 @@
       border-bottom: none; padding-top: 9px; background: rgba(52, 211, 153, 0.08);
     }
 
-    /* القائمة المنبثقة للإعدادات */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -388,7 +387,7 @@
     .hidden { display: none; }
     @media print {
       body { background: #fff !important; color: #000 !important; }
-      .topbar, .nav, #loginView, #tab-home, #tab-sell, #tab-stock, #tab-accounts, #settingsModal, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
+      .topbar, .nav, #loginView, #tab-home, #tab-sell, #tab-stock, #tab-accounts, #settingsModal, #editSaleModal, #printBtn, #savePdfBtn, #searchRangeBtn, #resetRangeBtn, .actions, th:last-child, td:last-child {
         display: none !important;
       }
       .card, .review-box, .stat { background: #fff !important; color: #000 !important; border-color: #d1d5db !important; box-shadow: none !important; }
@@ -729,6 +728,37 @@
     </div>
   </div>
 
+  <!-- نافذة تعديل الفاتورة -->
+  <div class="modal-backdrop hidden" id="editSaleModal" role="dialog" aria-modal="true" aria-labelledby="editSaleModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3 id="editSaleModalTitle" style="margin:0;">تعديل الفاتورة</h3>
+        <button class="modal-close" id="closeEditSaleModalBtn" type="button" aria-label="إغلاق">×</button>
+      </div>
+      <form id="editSaleForm">
+        <label for="editSaleName">اسم الصنف</label>
+        <input id="editSaleName" type="text" required />
+
+        <label for="editSaleQty">الكمية</label>
+        <input id="editSaleQty" type="number" min="1" required />
+
+        <label for="editSaleTotal">الإجمالي (سعر البيع الكلي)</label>
+        <input id="editSaleTotal" type="number" step="0.01" min="0" required />
+
+        <label style="display:flex; align-items:center; gap:8px; margin-top:12px; cursor:pointer; color:var(--text);">
+          <input id="editSaleFreeItem" type="checkbox" style="margin:0;" />
+          <span>صنف حر (بدون خصم/إرجاع من المخزن)</span>
+        </label>
+
+        <div class="row" style="margin-top:14px;">
+          <button type="submit" style="margin:0; flex:1;">حفظ التعديل</button>
+          <button type="button" class="secondary" id="cancelEditSaleModalBtn">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- قائمة منبثقة للإعدادات -->
   <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-sheet">
@@ -775,7 +805,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
     import {
-      getFirestore, doc, getDoc, setDoc, collection, getDocs, addDoc, deleteDoc,
+      getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, addDoc, deleteDoc,
       query, where, onSnapshot, writeBatch, enableIndexedDbPersistence
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
@@ -808,6 +838,7 @@
     const LOCK_SECONDS = 60;
     let activeTabId = "home";
     let editingStockIndex = null;
+    let editingSaleIndex = null;
     let activeTxType = "expense";
     let cloudUid = null;
     let cloudUnsubs = [];
@@ -872,6 +903,22 @@
     }
     function closeSettingsModal() {
       document.getElementById("settingsModal")?.classList.add("hidden");
+    }
+
+    function openEditSaleModal(idx) {
+      const sales = getSales();
+      const sale = sales[idx];
+      if (!sale) return;
+      editingSaleIndex = idx;
+      document.getElementById("editSaleName").value = sale.name || "";
+      document.getElementById("editSaleQty").value = Math.max(1, Number(sale.qty || 1));
+      document.getElementById("editSaleTotal").value = Number(sale.total ?? sale.price ?? 0).toFixed(2);
+      document.getElementById("editSaleFreeItem").checked = Boolean(sale.freeItem);
+      document.getElementById("editSaleModal")?.classList.remove("hidden");
+    }
+    function closeEditSaleModal() {
+      editingSaleIndex = null;
+      document.getElementById("editSaleModal")?.classList.add("hidden");
     }
 
     function switchTab(tab) {
@@ -1175,6 +1222,23 @@
         console.error("addSaleCloud error:", err);
         setSyncStatus("تعذر رفع الفاتورة للسحابة.");
         return null;
+      }
+    }
+    async function updateSaleCloud(cloudId, saleObj) {
+      if (!cloudUid || !cloudId) return;
+      try {
+        await updateDoc(doc(db, "sales_records", cloudId), {
+          name: saleObj.name,
+          qty: Number(saleObj.qty || 1),
+          price: Number(saleObj.price || 0),
+          cost: Number(saleObj.cost || 0),
+          freeItem: Boolean(saleObj.freeItem),
+          total: Number(saleObj.total || 0)
+        });
+        setSyncStatus("تم تحديث الفاتورة في السحابة.");
+      } catch (err) {
+        console.error("updateSaleCloud error:", err);
+        setSyncStatus("تعذر تحديث الفاتورة في السحابة.");
       }
     }
     async function deleteSaleCloud(cloudId) {
@@ -1538,8 +1602,26 @@
       if (reportSalesBody) {
         reportSalesBody.innerHTML = filtered.map(({ sale: s, idx }) => {
           const total = Number(s.total ?? s.price ?? 0);
-          return `<tr><td>${esc(s.name)}</td><td>${s.freeItem ? "ابحث عن الصنف" : "مخزن"}</td><td>${Number(s.qty || 1)}</td><td>${total.toFixed(2)}</td><td>${calcSaleProfit(s).toFixed(2)}</td><td>${esc(s.date)}</td><td><button class="danger" data-del-sale="${idx}" type="button">حذف</button></td></tr>`;
+          return `<tr>
+            <td>${esc(s.name)}</td>
+            <td>${s.freeItem ? "ابحث عن الصنف" : "مخزن"}</td>
+            <td>${Number(s.qty || 1)}</td>
+            <td>${total.toFixed(2)}</td>
+            <td>${calcSaleProfit(s).toFixed(2)}</td>
+            <td>${esc(s.date)}</td>
+            <td>
+              <div class="actions">
+                <button class="edit" data-edit-sale="${idx}" type="button">تعديل</button>
+                <button class="danger" data-del-sale="${idx}" type="button">حذف</button>
+              </div>
+            </td>
+          </tr>`;
         }).join("");
+
+        reportSalesBody.querySelectorAll("[data-edit-sale]").forEach((btn) => {
+          btn.addEventListener("click", () => openEditSaleModal(Number(btn.dataset.editSale)));
+        });
+
         reportSalesBody.querySelectorAll("[data-del-sale]").forEach((btn) => btn.addEventListener("click", async () => {
           const idx = Number(btn.dataset.delSale);
           const sale = sales[idx];
@@ -1567,6 +1649,83 @@
           sales.map((s, idx) => `<option value="${idx}">#${idx + 1} - ${esc(s.name)} (${Number(s.total ?? s.price ?? 0).toFixed(2)})</option>`).join("");
       }
     }
+
+    document.getElementById("editSaleForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (editingSaleIndex === null) return;
+      const sales = getSales();
+      const oldSale = sales[editingSaleIndex];
+      if (!oldSale) return closeEditSaleModal();
+
+      const newName = document.getElementById("editSaleName").value.trim().replace(/\s+/g, " ");
+      const newQty = Math.max(1, Number(document.getElementById("editSaleQty").value || 1));
+      const newTotal = Math.max(0, Number(document.getElementById("editSaleTotal").value || 0));
+      const newFreeItem = document.getElementById("editSaleFreeItem").checked;
+      if (!newName) return;
+
+      const stock = getStock();
+      if (!oldSale.freeItem) {
+        const oldStockItem = stock.find((i) => normName(i.name) === normName(oldSale.name));
+        if (oldStockItem) oldStockItem.qty = Number(oldStockItem.qty || 0) + Number(oldSale.qty || 1);
+      }
+      let unitCost = Number(oldSale.cost || 0);
+      if (!newFreeItem) {
+        const newStockItem = stock.find((i) => normName(i.name) === normName(newName));
+        if (!newStockItem || Number(newStockItem.qty || 0) < newQty) {
+          return alert("الكمية الجديدة غير متوفرة في المخزن.");
+        }
+        unitCost = Number(newStockItem.cost || 0);
+        newStockItem.qty = Number(newStockItem.qty || 0) - newQty;
+      }
+
+      const updatedSale = {
+        ...oldSale,
+        name: newName,
+        qty: newQty,
+        price: newQty > 0 ? newTotal / newQty : newTotal,
+        cost: newFreeItem ? 0 : unitCost,
+        freeItem: newFreeItem,
+        total: newTotal
+      };
+
+      sales[editingSaleIndex] = updatedSale;
+      setStock(stock);
+      scheduleStockSync(stock);
+      setSales(sales);
+      closeEditSaleModal();
+      renderAll();
+
+      if (oldSale.cloudId) await updateSaleCloud(oldSale.cloudId, updatedSale);
+    });
+
+    document.getElementById("closeEditSaleModalBtn")?.addEventListener("click", closeEditSaleModal);
+    document.getElementById("cancelEditSaleModalBtn")?.addEventListener("click", closeEditSaleModal);
+    document.getElementById("editSaleModal")?.addEventListener("click", (e) => { if (e.target.id === "editSaleModal") closeEditSaleModal(); });
+
+    document.getElementById("printInvoiceBtn")?.addEventListener("click", () => {
+      const idxVal = document.getElementById("printInvoiceSelect")?.value;
+      if (idxVal === "") return alert("اختر فاتورة أولاً.");
+      const sale = getSales()[Number(idxVal)];
+      if (!sale) return;
+      const win = window.open("", "_blank", "width=420,height=600");
+      if (!win) return window.print();
+      win.document.write(`
+        <html dir="rtl" lang="ar"><head><title>فاتورة #${Number(idxVal) + 1}</title>
+        <style>body{font-family:system-ui,sans-serif;padding:20px;color:#111;}h2{margin:0 0 10px;}p{margin:6px 0;}hr{border:none;border-top:1px dashed #999;margin:12px 0;}</style></head>
+        <body>
+          <h2>${esc(getSystemName())}</h2>
+          <p><strong>رقم الفاتورة:</strong> #${Number(idxVal) + 1}</p>
+          <p><strong>التاريخ:</strong> ${esc(sale.date || "")}</p>
+          <hr/>
+          <p><strong>الصنف:</strong> ${esc(sale.name)}</p>
+          <p><strong>الكمية:</strong> ${Number(sale.qty || 1)}</p>
+          <p><strong>الإجمالي:</strong> ${Number(sale.total ?? sale.price ?? 0).toFixed(2)}</p>
+          <hr/>
+          <script>window.print();<\/script>
+        </body></html>
+      `);
+      win.document.close();
+    });
 
     document.getElementById("stockForm").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1697,7 +1856,7 @@
     document.getElementById("openSettingsModalBtn")?.addEventListener("click", openSettingsModal);
     document.getElementById("closeSettingsModalBtn")?.addEventListener("click", closeSettingsModal);
     document.getElementById("settingsModal")?.addEventListener("click", (e) => { if (e.target.id === "settingsModal") closeSettingsModal(); });
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSettingsModal(); });
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeSettingsModal(); closeEditSaleModal(); } });
     document.querySelectorAll("[data-theme-mode]").forEach((btn) => btn.addEventListener("click", () => setThemeMode(btn.dataset.themeMode)));
 
     document.getElementById("searchRangeBtn")?.addEventListener("click", () => {
