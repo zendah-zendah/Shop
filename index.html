@@ -1543,5 +1543,24 @@
     const activeRole = sessionStorage.getItem(STORAGE_KEYS.auth);
     if (activeRole) showApp(activeRole, activeRole === "cloud");
   </script>
+<style>
+  @media print {
+    body > *:not(#directPrintArea) { display: none !important; }
+    #directPrintArea { position: static !important; }
+  }
+</style>
+<script>
+(() => {
+  const originalClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.target === "_blank" && this.href.startsWith("blob:")) {
+      window.print();
+      return;
+    }
+    originalClick.call(this);
+  };
+})();
+</script>
+  
 </body>
 </html>
