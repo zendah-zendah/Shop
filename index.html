@@ -860,6 +860,7 @@
     let activeDateFrom = "";
     let activeDateTo = "";
     let isLockingOut = false;
+    let authBlockedSession = false;
 
     const STORAGE_KEYS = {
       auth: "shop_pos_auth_v1",
@@ -1352,6 +1353,7 @@
     async function forceLockAndSignOut(msg = "تم إيقاف الوصول.") {
       if (isLockingOut) return;
       isLockingOut = true;
+      authBlockedSession = true;
       clearTimeout(stockSyncTimer);
       stopCloudListeners();
       try { if (auth.currentUser) await signOut(auth); } catch (_) {}
@@ -2010,6 +2012,7 @@
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      authBlockedSession = false;
       const username = document.getElementById("username").value;
       const password = document.getElementById("password").value;
       const remember = document.getElementById("rememberMe").checked;
@@ -2040,15 +2043,35 @@
     }
 
     onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        try {
-          if (navigator.onLine) await user.getIdToken(true);
-          cloudUid = user.uid;
-          sessionStorage.setItem(STORAGE_KEYS.auth, "cloud");
-          await showApp("cloud", true);
-        } catch (_) {
-          await forceLockAndSignOut("تم إيقاف الوصول.");
+      if (!user) {
+        if (!isLockingOut) {
+          stopCloudListeners();
+          document.getElementById("appView")?.classList.add("hidden");
+          document.getElementById("loginView")?.classList.remove("hidden");
         }
+        return;
+      }
+      if (authBlockedSession) return;
+      try {
+        if (navigator.onLine) {
+          await user.getIdToken(true);
+          const userSnap = await getDoc(doc(db, "users", user.uid));
+          if (userSnap.exists() && userSnap.data()?.disabled === true) {
+            await forceLockAndSignOut("تم إيقاف الوصول.");
+            return;
+          }
+        }
+        cloudUid = user.uid;
+        sessionStorage.setItem(STORAGE_KEYS.auth, "cloud");
+        await showApp("cloud", true);
+      } catch (err) {
+        if (err?.code === "permission-denied" || err?.code === "auth/user-disabled") {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+          return;
+        }
+        cloudUid = user.uid;
+        sessionStorage.setItem(STORAGE_KEYS.auth, "cloud");
+        await showApp("cloud", false);
       }
     });
 
