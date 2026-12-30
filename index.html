@@ -230,6 +230,11 @@
       box-shadow: 0 4px 14px rgba(52, 211, 153, 0.14);
     }
     .stat .num { font-size: 1.35rem; font-weight: 800; margin-top: 6px; color: var(--accent); text-align: left; }
+    .stat .num.positive { color: #059669; }
+    .stat .num.negative { color: #dc2626; }
+    .stat .num.neutral { color: var(--muted); }
+    html:not(.light) .stat .num.positive { color: #34d399; }
+    html:not(.light) .stat .num.negative { color: #f87171; }
     .stat .card-hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
     .stock-avail-card {
       margin-top: 8px;
@@ -478,6 +483,13 @@
                 <div class="card-hint">انقر لعرض السجل</div>
               </div>
               <div class="num" id="statTodayInvoices">0</div>
+            </div>
+            <div class="stat clickable-card" data-jump-tab="accounts" role="button" tabindex="0">
+              <div>
+                <div>حركة الحسابات</div>
+                <div class="card-hint">انقر لفتح الحسابات</div>
+              </div>
+              <div class="num neutral" id="statAccountsMovement">0.00</div>
             </div>
           </div>
           <div class="sync-status" id="autoSyncStatus"></div>
@@ -1487,6 +1499,22 @@
       document.getElementById("statTodaySales").textContent = todaySales.toFixed(2);
       document.getElementById("statTodayProfit").textContent = todayProfit.toFixed(2);
       document.getElementById("statTodayInvoices").textContent = todaySalesList.length;
+
+      const movementEl = document.getElementById("statAccountsMovement");
+      if (movementEl) {
+        movementEl.classList.remove("positive", "negative", "neutral");
+        if (accountsNet > 0) {
+          movementEl.textContent = "+" + accountsNet.toFixed(2);
+          movementEl.classList.add("positive");
+        } else if (accountsNet < 0) {
+          movementEl.textContent = accountsNet.toFixed(2);
+          movementEl.classList.add("negative");
+        } else {
+          movementEl.textContent = "0.00";
+          movementEl.classList.add("neutral");
+        }
+      }
+
       document.getElementById("accVaultBalance").textContent = accountsNet.toFixed(2);
       document.getElementById("repStockValue").textContent = stockValue.toFixed(2);
       document.getElementById("repStockCost").textContent = stockCost.toFixed(2);
