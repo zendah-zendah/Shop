@@ -393,9 +393,41 @@
     .logout-modal-btn { margin: 0; background: var(--danger); color: #fff; padding: 12px; font-size: 15px; }
 
     .hidden { display: none; }
+
+    /* منطقة الطباعة المباشرة لـ AirPrint بدون blob */
+    #directPrintArea { display: none; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #directPrintArea, #directPrintArea * { visibility: visible !important; }
+      #directPrintArea {
+        display: block !important;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        background: #ffffff !important;
+        color: #111827 !important;
+        padding: 16px;
+        direction: rtl;
+      }
+      .doc-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #059669; padding-bottom: 10px; margin-bottom: 14px; gap: 12px; }
+      .doc-brand { font-size: 22px; font-weight: 800; color: #065f46; }
+      .doc-sub { font-size: 13px; color: #374151; margin-top: 4px; }
+      .doc-meta { font-size: 12px; color: #4b5563; text-align: left; }
+      .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+      .kpi { border: 1px solid #d1d5db; border-radius: 10px; padding: 8px 10px; }
+      .kpi span { display: block; font-size: 11px; color: #6b7280; }
+      .kpi strong { display: block; font-size: 16px; color: #111827; margin-top: 3px; text-align: left; }
+      #directPrintArea table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      #directPrintArea th { background: #f3f4f6; color: #111827; font-weight: 700; border: 1px solid #d1d5db; padding: 7px 6px; text-align: right; }
+      #directPrintArea td { border: 1px solid #e5e7eb; padding: 7px 6px; text-align: right; }
+      #directPrintArea tfoot td { background: #ecfdf5; font-weight: 800; color: #065f46; border-color: #a7f3d0; }
+      .total-bar { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; color: #065f46; }
+    }
   </style>
 </head>
 <body>
+  <div id="directPrintArea"></div>
+
   <div class="page-wrap">
     <div class="topbar">
       <div class="brand">
@@ -590,6 +622,11 @@
               <button id="cancelStockEditBtn" class="secondary hidden" type="button">إلغاء</button>
             </div>
           </form>
+
+          <div class="row">
+            <button class="secondary" id="stockPrintBtn" type="button">طباعة</button>
+            <button class="secondary" id="stockPdfBtn" type="button">حفظ PDF</button>
+          </div>
 
           <div class="grid" style="margin-top:14px;">
             <div class="stat"><div>عدد الأصناف</div><div class="num" id="stockItemsCount">0</div></div>
@@ -808,13 +845,6 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const normName = (s) => String(s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
-    function isIosStandalone() {
-      const ua = navigator.userAgent || "";
-      const isIos = /iPad|iPhone|iPod/.test(ua);
-      const standalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
-      return isIos && standalone;
-    }
-
     function getThemeMode() { const m = localStorage.getItem(STORAGE_KEYS.theme) || "auto"; return ["light", "dark", "auto"].includes(m) ? m : "auto"; }
     function resolveIsLight(mode) { if (mode === "light") return true; if (mode === "dark") return false; return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches; }
     function applyTheme() {
@@ -928,7 +958,7 @@
       document.getElementById("reportModal")?.classList.add("hidden");
     }
 
-    function buildReportPrintBody() {
+    function buildReportPrintBody(modeLabel = "طباعة") {
       const sales = getSales();
       const filtered = sales.filter((s) => isSaleInRange(s, activeDateFrom, activeDateTo));
       const totalInvoices = filtered.length;
@@ -959,7 +989,7 @@
             <div class="doc-sub">كشف مبيعات تفصيلي حسب الفترة: ${esc(periodLabel)}</div>
           </div>
           <div class="doc-meta">
-            <div>النوع: طباعة</div>
+            <div>النوع: ${esc(modeLabel)}</div>
             <div>تاريخ الإصدار: ${esc(nowStr)}</div>
           </div>
         </div>
@@ -987,7 +1017,66 @@
       `;
     }
 
-    function buildInvoicePrintBody(idx) {
+    function buildStockPrintBody(modeLabel = "طباعة") {
+      const stock = getStock();
+      const totalItems = stock.length;
+      const totalQty = stock.reduce((sum, i) => sum + Number(i.qty || 0), 0);
+      const totalCost = stock.reduce((sum, i) => sum + Number(i.qty || 0) * Number(i.cost || 0), 0);
+      const totalValue = stock.reduce((sum, i) => sum + Number(i.qty || 0) * Number(i.price || 0), 0);
+      const nowStr = new Date().toLocaleString("ar");
+
+      const rowsHtml = stock.map((item, i) => {
+        const qty = Number(item.qty || 0);
+        const cost = Number(item.cost || 0);
+        const price = Number(item.price || 0);
+        return `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${esc(item.name)}</td>
+            <td>${qty}</td>
+            <td>${cost.toFixed(2)}</td>
+            <td>${price.toFixed(2)}</td>
+            <td>${(qty * price).toFixed(2)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      return `
+        <div class="doc-head">
+          <div>
+            <div class="doc-brand">${esc(getSystemName())}</div>
+            <div class="doc-sub">كشف جرد المخزن والأسعار</div>
+          </div>
+          <div class="doc-meta">
+            <div>النوع: ${esc(modeLabel)}</div>
+            <div>تاريخ الإصدار: ${esc(nowStr)}</div>
+          </div>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><span>عدد الأصناف</span><strong>${totalItems}</strong></div>
+          <div class="kpi"><span>إجمالي الكميات</span><strong>${totalQty}</strong></div>
+          <div class="kpi"><span>تكلفة المخزون</span><strong>${totalCost.toFixed(2)}</strong></div>
+          <div class="kpi"><span>قيمة البيع</span><strong>${totalValue.toFixed(2)}</strong></div>
+        </div>
+        <table>
+          <thead>
+            <tr><th>#</th><th>المنتج</th><th>الكمية</th><th>متوسط الشراء</th><th>سعر البيع</th><th>إجمالي البيع</th></tr>
+          </thead>
+          <tbody>${rowsHtml || '<tr><td colspan="6" style="text-align:center;">لا توجد منتجات</td></tr>'}</tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2">الإجمالي</td>
+              <td>${totalQty}</td>
+              <td>${totalCost.toFixed(2)}</td>
+              <td>-</td>
+              <td>${totalValue.toFixed(2)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      `;
+    }
+
+    function buildInvoicePrintBody(idx, modeLabel = "طباعة") {
       const sales = getSales();
       const sale = sales[idx];
       if (!sale) return "";
@@ -1003,7 +1092,7 @@
             <div class="doc-sub">فاتورة مبيعات #${idx + 1}</div>
           </div>
           <div class="doc-meta">
-            <div>النوع: طباعة</div>
+            <div>النوع: ${esc(modeLabel)}</div>
             <div>التاريخ: ${esc(sale.date || "")}</div>
           </div>
         </div>
@@ -1027,75 +1116,15 @@
       `;
     }
 
-    function printHtmlViaBlob(title, bodyHtml) {
-      const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>${esc(title)}</title>
-        <style>
-          * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-          body { margin: 18px; color: #111827; background: #fff; }
-          .doc-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #059669; padding-bottom: 10px; margin-bottom: 14px; gap: 12px; }
-          .doc-brand { font-size: 22px; font-weight: 800; color: #065f46; }
-          .doc-sub { font-size: 13px; color: #374151; margin-top: 4px; }
-          .doc-meta { font-size: 12px; color: #4b5563; text-align: left; }
-          .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
-          .kpi { border: 1px solid #d1d5db; border-radius: 10px; padding: 8px 10px; }
-          .kpi span { display: block; font-size: 11px; color: #6b7280; }
-          .kpi strong { display: block; font-size: 16px; color: #111827; margin-top: 3px; text-align: left; }
-          table { width: 100%; border-collapse: collapse; font-size: 12px; }
-          th { background: #f3f4f6; color: #111827; font-weight: 700; border: 1px solid #d1d5db; padding: 7px 6px; text-align: right; }
-          td { border: 1px solid #e5e7eb; padding: 7px 6px; text-align: right; }
-          tfoot td { background: #ecfdf5; font-weight: 800; color: #065f46; border-color: #a7f3d0; }
-          .total-bar { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; color: #065f46; }
-          @media print { body { margin: 0; } }
-        </style>
-      </head><body>${bodyHtml}</body></html>`;
-
-      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-
-      if (isIosStandalone()) {
-        const frame = document.createElement("iframe");
-        frame.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;";
-        frame.src = url;
-        document.body.appendChild(frame);
-        let printed = false;
-        frame.onload = () => {
-          setTimeout(() => {
-            try {
-              frame.contentWindow?.focus();
-              frame.contentWindow?.print();
-              printed = true;
-            } catch {}
-            setTimeout(() => {
-              frame.remove();
-              if (!printed) {
-                window.location.assign(url);
-              }
-              setTimeout(() => URL.revokeObjectURL(url), 60000);
-            }, 900);
-          }, 250);
-        };
-        return;
-      }
-
-      const win = window.open(url, "_blank");
-      if (win) {
-        win.addEventListener("load", () => setTimeout(() => win.print(), 250), { once: true });
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-        return;
-      }
-
-      const frame = document.createElement("iframe");
-      frame.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;";
-      frame.src = url;
-      document.body.appendChild(frame);
-      frame.onload = () => {
-        setTimeout(() => {
-          frame.contentWindow?.focus();
-          frame.contentWindow?.print();
-          setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 2500);
-        }, 250);
-      };
+    function printDirect(bodyHtml) {
+      if (!bodyHtml) return;
+      const area = document.getElementById("directPrintArea");
+      if (!area) return;
+      area.innerHTML = bodyHtml;
+      document.title = getSystemName();
+      setTimeout(() => {
+        window.print();
+      }, 60);
     }
 
     function switchTab(tab) {
@@ -1368,6 +1397,7 @@
     document.getElementById("cancelEditSaleModalBtn")?.addEventListener("click", closeEditSaleModal);
     document.getElementById("editSaleModal")?.addEventListener("click", (e) => { if (e.target.id === "editSaleModal") closeEditSaleModal(); });
 
+    // الفاتورة: معاينة وطباعة مباشرة بدون blob
     document.getElementById("printInvoiceBtn")?.addEventListener("click", () => {
       const idxVal = document.getElementById("printInvoiceSelect")?.value;
       if (idxVal === "") return alert("اختر فاتورة أولاً.");
@@ -1379,29 +1409,26 @@
     document.getElementById("invoicePrintActionBtn")?.addEventListener("click", () => {
       const idx = Number(document.getElementById("printInvoiceSelect")?.value);
       if (Number.isNaN(idx)) return alert("اختر فاتورة أولاً.");
-      printHtmlViaBlob(`فاتورة #${idx + 1}`, buildInvoicePrintBody(idx));
+      printDirect(buildInvoicePrintBody(idx, "طباعة"));
     });
     document.getElementById("invoicePdfActionBtn")?.addEventListener("click", () => {
       const idx = Number(document.getElementById("printInvoiceSelect")?.value);
       if (Number.isNaN(idx)) return alert("اختر فاتورة أولاً.");
-      printHtmlViaBlob(`فاتورة #${idx + 1}`, buildInvoicePrintBody(idx));
+      printDirect(buildInvoicePrintBody(idx, "حفظ PDF"));
     });
 
-    document.getElementById("printBtn")?.addEventListener("click", () => {
-      printHtmlViaBlob("تقرير المبيعات", buildReportPrintBody());
-    });
-    document.getElementById("savePdfBtn")?.addEventListener("click", () => {
-      printHtmlViaBlob("تقرير المبيعات", buildReportPrintBody());
-    });
-    document.getElementById("reportPrintActionBtn")?.addEventListener("click", () => {
-      printHtmlViaBlob("تقرير المبيعات", buildReportPrintBody());
-    });
-    document.getElementById("reportPdfActionBtn")?.addEventListener("click", () => {
-      printHtmlViaBlob("تقرير المبيعات", buildReportPrintBody());
-    });
+    // التقارير: طباعة وحفظ PDF مباشرة بدون blob
+    document.getElementById("printBtn")?.addEventListener("click", () => printDirect(buildReportPrintBody("طباعة")));
+    document.getElementById("savePdfBtn")?.addEventListener("click", () => printDirect(buildReportPrintBody("حفظ PDF")));
+    document.getElementById("reportPrintActionBtn")?.addEventListener("click", () => printDirect(buildReportPrintBody("طباعة")));
+    document.getElementById("reportPdfActionBtn")?.addEventListener("click", () => printDirect(buildReportPrintBody("حفظ PDF")));
     document.getElementById("closeReportModalBtn")?.addEventListener("click", closeReportModal);
     document.getElementById("closeReportModalBottomBtn")?.addEventListener("click", closeReportModal);
     document.getElementById("reportModal")?.addEventListener("click", (e) => { if (e.target.id === "reportModal") closeReportModal(); });
+
+    // المخزن: طباعة وحفظ PDF مباشرة بدون blob
+    document.getElementById("stockPrintBtn")?.addEventListener("click", () => printDirect(buildStockPrintBody("طباعة")));
+    document.getElementById("stockPdfBtn")?.addEventListener("click", () => printDirect(buildStockPrintBody("حفظ PDF")));
 
     document.getElementById("stockForm").addEventListener("submit", (e) => {
       e.preventDefault(); const name = document.getElementById("stockName").value.trim().replace(/\s+/g, " "); const qty = Math.max(0, Number(document.getElementById("stockQty").value || 0)); const cost = Number(document.getElementById("stockCost").value); const price = Number(document.getElementById("stockPrice").value);
