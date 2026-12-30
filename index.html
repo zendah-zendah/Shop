@@ -808,6 +808,13 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const normName = (s) => String(s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
+    function isIosStandalone() {
+      const ua = navigator.userAgent || "";
+      const isIos = /iPad|iPhone|iPod/.test(ua);
+      const standalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+      return isIos && standalone;
+    }
+
     function getThemeMode() { const m = localStorage.getItem(STORAGE_KEYS.theme) || "auto"; return ["light", "dark", "auto"].includes(m) ? m : "auto"; }
     function resolveIsLight(mode) { if (mode === "light") return true; if (mode === "dark") return false; return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches; }
     function applyTheme() {
@@ -1041,31 +1048,54 @@
           .total-bar { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; color: #065f46; }
           @media print { body { margin: 0; } }
         </style>
-      </head><body>${bodyHtml}
-      <script>
-        window.addEventListener("load", () => {
-          setTimeout(() => { window.print(); }, 200);
-        });
-      <\/script></body></html>`;
+      </head><body>${bodyHtml}</body></html>`;
 
       const blob = new Blob([html], { type: "text/html;charset=utf-8" });
       const url = URL.createObjectURL(blob);
-      const win = window.open(url, "_blank");
-      if (!win) {
+
+      if (isIosStandalone()) {
         const frame = document.createElement("iframe");
-        frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+        frame.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;";
         frame.src = url;
         document.body.appendChild(frame);
+        let printed = false;
         frame.onload = () => {
           setTimeout(() => {
-            frame.contentWindow?.focus();
-            frame.contentWindow?.print();
-            setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 2000);
+            try {
+              frame.contentWindow?.focus();
+              frame.contentWindow?.print();
+              printed = true;
+            } catch {}
+            setTimeout(() => {
+              frame.remove();
+              if (!printed) {
+                window.location.assign(url);
+              }
+              setTimeout(() => URL.revokeObjectURL(url), 60000);
+            }, 900);
           }, 250);
         };
         return;
       }
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+
+      const win = window.open(url, "_blank");
+      if (win) {
+        win.addEventListener("load", () => setTimeout(() => win.print(), 250), { once: true });
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        return;
+      }
+
+      const frame = document.createElement("iframe");
+      frame.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;";
+      frame.src = url;
+      document.body.appendChild(frame);
+      frame.onload = () => {
+        setTimeout(() => {
+          frame.contentWindow?.focus();
+          frame.contentWindow?.print();
+          setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 2500);
+        }, 250);
+      };
     }
 
     function switchTab(tab) {
