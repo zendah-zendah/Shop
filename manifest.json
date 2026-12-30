@@ -1,6 +1,6 @@
 {
   "name": "منظومة المبيعات",
-  "short_name": "المبيعات",
+  "short_name": "منظومة المبيعات",
   "start_url": "/Shop/",
   "scope": "/Shop/",
   "display": "standalone",
