@@ -933,6 +933,55 @@
       });
     }
 
+    function renderAccountPopover(forceShow = false) {
+      const input = document.getElementById("accName");
+      const pop = document.getElementById("accNamePopover");
+      if (!input || !pop) return;
+
+      const typed = normName(input.value);
+      if (!typed && !forceShow) {
+        pop.classList.add("hidden");
+        return;
+      }
+
+      const balancesMap = new Map();
+      getAccounts().forEach((a) => {
+        const name = String(a.accountName || "").trim();
+        if (!name) return;
+        const delta = a.type === "receipt" ? Number(a.amount || 0) : -Number(a.amount || 0);
+        balancesMap.set(name, (balancesMap.get(name) || 0) + delta);
+      });
+
+      const matches = [...balancesMap.entries()]
+        .filter(([name]) => !typed || normName(name).includes(typed))
+        .slice(0, 12);
+
+      if (!matches.length) {
+        pop.classList.add("hidden");
+        return;
+      }
+
+      pop.innerHTML = matches
+        .map(([name, bal]) => {
+          const lbl = bal > 0 ? "مديون" : bal < 0 ? "داين" : "متوازن";
+          return `<button type="button" class="acc-popover-item" data-acc-pick="${esc(name)}">
+            <span>${esc(name)}</span>
+            <small>${bal.toFixed(2)} (${lbl})</small>
+          </button>`;
+        })
+        .join("");
+
+      pop.classList.remove("hidden");
+
+      pop.querySelectorAll("[data-acc-pick]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          input.value = btn.dataset.accPick || "";
+          pop.classList.add("hidden");
+          input.focus();
+        });
+      });
+    }
+
     function mergeDuplicateStock(stockArr) {
       const map = new Map();
       const order = [];
@@ -1561,6 +1610,11 @@
       document.getElementById("itemPrice").value = Number(item.price || 0).toFixed(2);
       updateSaleStockAvailCard();
     }));
+
+    const accNameInput = document.getElementById("accName");
+    accNameInput?.addEventListener("input", () => renderAccountPopover(false));
+    accNameInput?.addEventListener("focus", () => renderAccountPopover(true));
+
     document.addEventListener("click", (e) => {
       if (!e.target.closest(".acc-field-wrap")) {
         document.querySelectorAll(".acc-popover").forEach((p) => p.classList.add("hidden"));
