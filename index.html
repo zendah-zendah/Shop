@@ -808,12 +808,10 @@
     const LOCK_SECONDS = 60;
     let activeTabId = "home";
     let editingStockIndex = null;
-    let editingAccountIndex = null;
     let activeTxType = "expense";
     let cloudUid = null;
     let cloudUnsubs = [];
     let stockSyncTimer = null;
-    let shopSyncTimer = null;
     let pendingStockCloud = false;
     let activeDateFrom = "";
     let activeDateTo = "";
@@ -824,7 +822,6 @@
       stock: "shop_pos_stock_v1",
       accounts: "shop_pos_accounts_v1",
       shopName: "shop_pos_name_v1",
-      shopPass: "shop_pos_pass_v1",
       theme: "shop_pos_theme_v1"
     };
 
@@ -1060,11 +1057,6 @@
       if (!cloudUid) return;
       try { await setDoc(doc(db, "shops", cloudUid), { ownerId: cloudUid, name, updatedAt: new Date().toISOString() }, { merge: true }); } catch {}
     }
-    function scheduleShopSync(name) {
-      if (!cloudUid) return;
-      clearTimeout(shopSyncTimer);
-      shopSyncTimer = setTimeout(() => saveShopMetaCloud(name), 1200);
-    }
 
     async function pushStockCloud(stockArr) {
       if (!cloudUid) return;
@@ -1116,6 +1108,24 @@
         });
         return ref.id;
       } catch { return null; }
+    }
+    async function renameAccountCloud(oldName, newName) {
+      if (!cloudUid || !navigator.onLine) return;
+      try {
+        const snap = await getDocs(query(collection(db, "account_entries"), where("ownerId", "==", cloudUid), where("accountName", "==", oldName)));
+        const batch = writeBatch(db);
+        snap.docs.forEach((d) => batch.update(d.ref, { accountName: newName }));
+        await batch.commit();
+      } catch {}
+    }
+    async function deleteAccountByNameCloud(accName) {
+      if (!cloudUid || !navigator.onLine) return;
+      try {
+        const snap = await getDocs(query(collection(db, "account_entries"), where("ownerId", "==", cloudUid), where("accountName", "==", accName)));
+        const batch = writeBatch(db);
+        snap.docs.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      } catch {}
     }
 
     function stopCloudListeners() { cloudUnsubs.forEach((fn) => fn()); cloudUnsubs = []; }
@@ -1232,7 +1242,6 @@
     }
 
     function resetAccountForm() {
-      editingAccountIndex = null;
       document.getElementById("accountForm").reset();
       document.getElementById("accFormTitle").textContent = "الحسابات";
       document.getElementById("accSubmitBtn").textContent = "إضافة وحفظ في السجل";
@@ -1328,9 +1337,44 @@
           ? rows.map(([name, bal]) => {
               const cls = bal > 0 ? "status-debtor" : bal < 0 ? "status-creditor" : "status-zero";
               const lbl = bal > 0 ? "مديون" : bal < 0 ? "داين" : "متوازن";
-              return `<tr><td><strong>${esc(name)}</strong></td><td class="${cls}">${bal.toFixed(2)}</td><td><span class="${cls}">${lbl}</span></td><td></td></tr>`;
+              return `<tr>
+                <td><strong>${esc(name)}</strong></td>
+                <td class="${cls}">${bal.toFixed(2)}</td>
+                <td><span class="${cls}">${lbl}</span></td>
+                <td>
+                  <div class="actions">
+                    <button class="edit" data-edit-acc-name="${esc(name)}" type="button">تعديل</button>
+                    <button class="danger" data-del-acc-name="${esc(name)}" type="button">حذف</button>
+                  </div>
+                </td>
+              </tr>`;
             }).join("")
           : `<tr><td colspan="4" style="text-align:center; color:var(--muted);">لا توجد أرصدة مسجلة بعد.</td></tr>`;
+
+        balancesBody.querySelectorAll("[data-edit-acc-name]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const oldName = btn.dataset.editAccName;
+            const newName = prompt("تعديل اسم الحساب:", oldName)?.trim();
+            if (!newName || newName === oldName) return;
+            const updated = getAccounts().map((a) =>
+              String(a.accountName || "").trim() === oldName ? { ...a, accountName: newName } : a
+            );
+            setAccounts(updated);
+            renderAll();
+            await renameAccountCloud(oldName, newName);
+          });
+        });
+
+        balancesBody.querySelectorAll("[data-del-acc-name]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const accName = btn.dataset.delAccName;
+            if (!confirm(`هل تريد حذف الحساب "${accName}" وجميع حركاته؟`)) return;
+            const filtered = getAccounts().filter((a) => String(a.accountName || "").trim() !== accName);
+            setAccounts(filtered);
+            renderAll();
+            await deleteAccountByNameCloud(accName);
+          });
+        });
       }
 
       const filtered = sales.map((s, idx) => ({ sale: s, idx })).filter(({ sale }) => isSaleInRange(sale, activeDateFrom, activeDateTo));
