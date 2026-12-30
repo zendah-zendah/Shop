@@ -1561,6 +1561,39 @@
   };
 })();
 </script>
-  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+(() => {
+  if (!/iPad|iPhone|iPod/.test(navigator.userAgent)) return;
+  window.print = async () => {
+    if (!window.html2canvas) return alert("افتح المنظومة مع الإنترنت ثم أعد المحاولة.");
+    const box = document.createElement("div");
+    box.dir = "rtl";
+    box.style.cssText = "position:fixed;top:0;left:-9999px;width:700px;padding:16px;background:#fff;color:#111";
+    box.innerHTML = "<style>.pp table{width:100%;border-collapse:collapse}.pp th,.pp td{border:1px solid #ccc;padding:6px;text-align:right}.pp .doc-head,.pp .total-bar{display:flex;justify-content:space-between;margin:10px 0;font-weight:bold}.pp .kpi-grid{display:flex;gap:8px;margin:10px 0}.pp .kpi{flex:1;border:1px solid #ccc;padding:8px}.pp .kpi span,.pp .kpi strong{display:block}</style><div class='pp'>" + document.getElementById("directPrintArea").innerHTML + "</div>";
+    document.body.appendChild(box);
+    let blob;
+    try {
+      const canvas = await html2canvas(box, { scale: 2, backgroundColor: "#fff" });
+      blob = await new Promise(done => canvas.toBlob(done, "image/png"));
+    } finally { box.remove(); }
+    if (!blob) return alert("تعذّر تجهيز الصورة، جرّب فترة أقصر.");
+    const file = new File([blob], "print.png", { type: "image/png" });
+    const layer = document.createElement("div");
+    layer.style.cssText = "position:fixed;inset:0;z-index:9999;background:#000c;padding:60px 16px;overflow:auto";
+    const share = document.createElement("button");
+    share.textContent = "طباعة / مشاركة";
+    share.onclick = () => navigator.share({ files: [file] }).catch(() => {});
+    const close = document.createElement("button");
+    close.textContent = "رجوع";
+    close.onclick = () => layer.remove();
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(blob);
+    img.style.cssText = "width:100%;margin-top:12px";
+    layer.append(share, close, img);
+    document.body.appendChild(layer);
+  };
+})();
+</script>
 </body>
 </html>
