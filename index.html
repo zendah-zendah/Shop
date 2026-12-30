@@ -859,6 +859,7 @@
     let stockSyncInFlight = false;
     let activeDateFrom = "";
     let activeDateTo = "";
+    let isLockingOut = false;
 
     const STORAGE_KEYS = {
       auth: "shop_pos_auth_v1",
@@ -1168,6 +1169,10 @@
         await setDoc(doc(db, "shops", cloudUid), { ownerId: cloudUid, name, updatedAt: new Date().toISOString() }, { merge: true });
       } catch (err) {
         console.error("saveShopMetaCloud error:", err);
+        if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+          return;
+        }
         setSyncStatus("تعذر حفظ اسم المنظومة في السحابة.");
       }
     }
@@ -1203,6 +1208,10 @@
         setSyncStatus("المزامنة التلقائية نشطة.");
       } catch (err) {
         console.error("pushStockCloud error:", err);
+        if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+          return;
+        }
         pendingStockCloud = true;
         setSyncStatus("تعذر مزامنة المخزن تلقائياً (تحقق من الصلاحيات).");
       } finally {
@@ -1232,6 +1241,10 @@
         return ref.id;
       } catch (err) {
         console.error("addSaleCloud error:", err);
+        if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+          return null;
+        }
         setSyncStatus("تعذر رفع الفاتورة للسحابة.");
         return null;
       }
@@ -1250,6 +1263,10 @@
         setSyncStatus("تم تحديث الفاتورة في السحابة.");
       } catch (err) {
         console.error("updateSaleCloud error:", err);
+        if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+          return;
+        }
         setSyncStatus("تعذر تحديث الفاتورة في السحابة.");
       }
     }
@@ -1259,6 +1276,10 @@
         await deleteDoc(doc(db, "sales_records", cloudId));
       } catch (err) {
         console.error("deleteSaleCloud error:", err);
+        if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+          return;
+        }
         setSyncStatus("تعذر حذف الفاتورة من السحابة.");
       }
     }
@@ -1278,6 +1299,10 @@
         return ref.id;
       } catch (err) {
         console.error("addAccountCloud error:", err);
+        if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+          return null;
+        }
         setSyncStatus("تعذر رفع قيد الحساب للسحابة (تحقق من الصلاحيات).");
         return null;
       }
@@ -1292,6 +1317,10 @@
         setSyncStatus("تم تحديث اسم الحساب في السحابة.");
       } catch (err) {
         console.error("renameAccountCloud error:", err);
+        if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+          return;
+        }
         setSyncStatus("تعذر تعديل اسم الحساب في السحابة.");
       }
     }
@@ -1305,13 +1334,51 @@
         setSyncStatus("تم حذف الحساب من السحابة.");
       } catch (err) {
         console.error("deleteAccountByNameCloud error:", err);
+        if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+          return;
+        }
         setSyncStatus("تعذر حذف الحساب من السحابة.");
       }
     }
 
-    function stopCloudListeners() { cloudUnsubs.forEach((fn) => fn()); cloudUnsubs = []; }
+    function stopCloudListeners() {
+      cloudUnsubs.forEach((fn) => {
+        try { fn(); } catch (_) {}
+      });
+      cloudUnsubs = [];
+    }
+
+    async function forceLockAndSignOut(msg = "تم إيقاف الوصول.") {
+      if (isLockingOut) return;
+      isLockingOut = true;
+      clearTimeout(stockSyncTimer);
+      stopCloudListeners();
+      try { if (auth.currentUser) await signOut(auth); } catch (_) {}
+      cloudUid = null;
+      pendingStockCloud = false;
+      stockSyncInFlight = false;
+      try { sessionStorage.removeItem(STORAGE_KEYS.auth); } catch (_) {}
+      try { localStorage.removeItem(OFFLINE_AUTH_KEY); } catch (_) {}
+      closeSettingsModal();
+      closeEditSaleModal();
+      document.getElementById("appView")?.classList.add("hidden");
+      document.getElementById("loginView")?.classList.remove("hidden");
+      const err = document.getElementById("loginError");
+      if (err) err.textContent = msg;
+      isLockingOut = false;
+    }
+
     function startCloudListeners(uid) {
       stopCloudListeners();
+      const handleSnapError = (label) => (err) => {
+        console.error(label, err);
+        if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+          forceLockAndSignOut("تم إيقاف الوصول.");
+          return;
+        }
+        setSyncStatus("خطأ في استقبال التحديثات.");
+      };
       cloudUnsubs.push(
         onSnapshot(
           doc(db, "shops", uid),
@@ -1321,10 +1388,7 @@
               applySystemName(String(snap.data().name));
             }
           },
-          (err) => {
-            console.error("shops snapshot error:", err);
-            setSyncStatus("تعذر استقبال بيانات المنظومة من السحابة.");
-          }
+          handleSnapError("shops snapshot error:")
         ),
         onSnapshot(
           query(collection(db, "stock_items"), where("ownerId", "==", uid)),
@@ -1333,10 +1397,7 @@
             setStock(mergeDuplicateStock(snap.docs.map((d) => d.data())));
             renderAll();
           },
-          (err) => {
-            console.error("stock snapshot error:", err);
-            setSyncStatus("خطأ في استقبال تحديثات المخزن.");
-          }
+          handleSnapError("stock snapshot error:")
         ),
         onSnapshot(
           query(collection(db, "sales_records"), where("ownerId", "==", uid)),
@@ -1350,10 +1411,7 @@
             setSales(list);
             renderAll();
           },
-          (err) => {
-            console.error("sales snapshot error:", err);
-            setSyncStatus("خطأ في استقبال سجل المبيعات.");
-          }
+          handleSnapError("sales snapshot error:")
         ),
         onSnapshot(
           query(collection(db, "account_entries"), where("ownerId", "==", uid)),
@@ -1367,10 +1425,7 @@
             setAccounts(list);
             renderAll();
           },
-          (err) => {
-            console.error("accounts snapshot error:", err);
-            setSyncStatus("خطأ في استقبال قيود الحسابات.");
-          }
+          handleSnapError("accounts snapshot error:")
         )
       );
     }
@@ -1381,6 +1436,7 @@
         return;
       }
       try {
+        if (auth.currentUser) await auth.currentUser.getIdToken(true);
         const shopSnap = await getDoc(doc(db, "shops", cloudUid));
         if (shopSnap.exists() && shopSnap.data()?.name) {
           localStorage.setItem(STORAGE_KEYS.shopName, String(shopSnap.data().name));
@@ -1392,6 +1448,10 @@
         if (!pendingStockCloud && !stockSyncInFlight) setSyncStatus("المزامنة التلقائية نشطة.");
       } catch (err) {
         console.error("syncFromCloud error:", err);
+        if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+          return;
+        }
         setSyncStatus("تعذر المزامنة مع السحابة.");
       }
     }
@@ -1415,7 +1475,11 @@
             sessionStorage.removeItem("pos_fail_count");
             sessionStorage.removeItem("pos_lock_until");
             return { ok: true, isMaster: false, cloud: true, offline: false };
-          } catch {}
+          } catch (e) {
+            if (e?.code === "auth/user-disabled") {
+              return { ok: false, reason: "disabled" };
+            }
+          }
         }
         if (await verifyOfflineAuth(cleanUser, password || "")) {
           sessionStorage.removeItem("pos_fail_count");
@@ -1951,7 +2015,14 @@
       const remember = document.getElementById("rememberMe").checked;
       const res = await verifyCredentials(username, password);
       const err = document.getElementById("loginError");
-      if (!res.ok) { err.textContent = res.reason === "locked" ? "تم القفل مؤقتاً." : "بيانات الدخول غير صحيحة"; return; }
+      if (!res.ok) {
+        err.textContent = res.reason === "locked"
+          ? "تم القفل مؤقتاً."
+          : res.reason === "disabled"
+            ? "تم إيقاف الوصول."
+            : "بيانات الدخول غير صحيحة";
+        return;
+      }
       err.textContent = "";
       saveRememberedCredentials(username, password, remember);
       const role = res.isMaster ? "master" : res.cloud ? "cloud" : "offline";
@@ -1969,7 +2040,16 @@
     }
 
     onAuthStateChanged(auth, async (user) => {
-      if (user) { cloudUid = user.uid; sessionStorage.setItem(STORAGE_KEYS.auth, "cloud"); await showApp("cloud", true); }
+      if (user) {
+        try {
+          if (navigator.onLine) await user.getIdToken(true);
+          cloudUid = user.uid;
+          sessionStorage.setItem(STORAGE_KEYS.auth, "cloud");
+          await showApp("cloud", true);
+        } catch (_) {
+          await forceLockAndSignOut("تم إيقاف الوصول.");
+        }
+      }
     });
 
     setAccountTxType("expense");
